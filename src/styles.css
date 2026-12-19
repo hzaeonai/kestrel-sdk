@@ -228,9 +228,9 @@
   color: #08101e;
   font-family: var(--kst-font);
   font-size: 14px;
-  font-weight: 780;
+  font-weight: 740;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
   text-transform: lowercase;
   white-space: nowrap;
 }

@@ -2,6 +2,8 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+![Kestrel Vue 3 SDK — one component for six challenge types, strict zh-CN/en-US localization and accessible interactions](docs/screenshots/en/sdk-banner.png)
+
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2563EB.svg)](LICENSE)
 [![Vue 3.2+](https://img.shields.io/badge/Vue-3.2%2B-42B883.svg)](#installation)
 [![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6.svg)](#typescript-usage)

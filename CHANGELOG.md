@@ -10,6 +10,7 @@ _Updated 2026-12-19._
 
 ### Changed
 
+- Refined the **Aperture K** mark to a rounded ink stem with sweeping cobalt/ink wing blades and a circular aperture cut, then synchronized the SDK `BrandMark` light/dark SVG paths and widget header/footer wordmark (Geist 740) with the site and exported brand assets. Rebuilt and repacked the widget screenshots and SDK README banner (`docs/screenshots/en/sdk-banner.png`, `docs/screenshots/zh-CN/sdk-banner.png`).
 - Replaced the provisional card branding with the official **Aperture K**
   identity. The header now shows the Aperture K inline SVG, the lowercase
   `kestrel` wordmark (`kestrel 锐识` in Chinese) and a divider before the

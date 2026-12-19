@@ -5,15 +5,16 @@ import type { CaptchaAppearance } from '../types';
 /**
  * Canonical Aperture K mark, traced 1:1 from
  * `assets/brand/logo/kestrel-mark-light.svg` / `kestrel-mark-dark.svg`.
- * It is an open K built from a navy stem, a blue rising plane and a dark
- * falling plane with the white aperture notch. Purely decorative: the adjacent
- * wordmark/title supplies the accessible name.
+ *
+ * A rounded stem and two sweeping wing blades form a clear K at 24 px; the
+ * circular aperture cut at the wing joint is the brand's focus cue. Purely
+ * decorative: the adjacent wordmark/title supplies the accessible name.
  */
 const props = withDefaults(
   defineProps<{
     /** Rendered square size in CSS pixels; SVG scales crisply. */
     size?: number;
-    /** `light` is for light surfaces; `dark` lightens the stem for dark cards. */
+    /** `light` is for light surfaces; `dark` lightens the mark for dark cards. */
     appearance?: CaptchaAppearance;
   }>(),
   {
@@ -51,27 +52,19 @@ const isLight = computed(() => props.appearance === 'light');
         <stop offset="1" :stop-color="isLight ? '#243458' : '#9BB8F2'" />
       </linearGradient>
       <linearGradient :id="upperId" x1="0" y1="1" x2="1" y2="0">
-        <stop offset="0" :stop-color="isLight ? '#2A50F5' : '#1D43E8'" />
-        <stop offset=".58" :stop-color="isLight ? '#4778FF' : '#3E7BFF'" />
-        <stop offset="1" :stop-color="isLight ? '#2E55F0' : '#8FF0FF'" />
+        <stop offset="0" :stop-color="isLight ? '#1A43E8' : '#1D43E8'" />
+        <stop offset=".55" :stop-color="isLight ? '#2E63FF' : '#3E7BFF'" />
+        <stop offset="1" :stop-color="isLight ? '#6BB7FF' : '#8FF0FF'" />
       </linearGradient>
       <linearGradient :id="lowerId" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" :stop-color="isLight ? '#283D6B' : '#6E96FF'" />
+        <stop offset="0" :stop-color="isLight ? '#233763' : '#6E96FF'" />
         <stop v-if="!isLight" offset=".55" stop-color="#3662FF" />
-        <stop offset="1" :stop-color="isLight ? '#0A1222' : '#1732C4'" />
+        <stop offset="1" :stop-color="isLight ? '#08101E' : '#1732C4'" />
       </linearGradient>
     </defs>
-    <path d="M27 14 H45.5 V114 H27 Z" :fill="`url(#${stemId})`" />
-    <path d="M49.5 22 L104 14.5 L111 35.5 L55 82 Z" :fill="`url(#${upperId})`" />
-    <path d="M49.5 22 L104 14.5 L106.2 21 L51.7 29.2 Z" fill="#FFFFFF" opacity=".28" />
-    <path d="M49 59.5 L60 53 L107.5 91.5 L98.5 110.5 L49 82 Z" :fill="`url(#${lowerId})`" />
-    <path
-      d="M51.4 31.5 L54.5 54.2 L51.4 78.5"
-      fill="none"
-      :stroke="isLight ? '#F4F6F9' : '#070B14'"
-      stroke-width="3.2"
-      stroke-linejoin="round"
-    />
-    <circle cx="49.8" cy="57" r="4.3" :fill="isLight ? '#F4F6F9' : '#070B14'" />
+    <path d="M46 58 C62 57 82 44 100 24 C107 16 118 19 115 30 C107 53 84 80 55 93 C47 97 42 91 43 83 L43 65 C43 60 44 58 46 58 Z" :fill="`url(#${upperId})`" />
+    <path d="M45 68 C64 68 87 82 104 103 C111 111 104 119 95 114 C72 103 53 87 43 76 Z" :fill="`url(#${lowerId})`" />
+    <rect x="24" y="20" width="22" height="88" rx="10" :fill="`url(#${stemId})`" />
+    <circle cx="49.5" cy="64" r="5.6" :fill="isLight ? '#FFFFFF' : '#070B14'" />
   </svg>
 </template>

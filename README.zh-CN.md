@@ -2,6 +2,8 @@
 
 [English](README.md) | **简体中文**
 
+![Kestrel Vue 3 SDK — 一个组件支持六类题型、严格中英文与无障碍交互](docs/screenshots/zh-CN/sdk-banner.png)
+
 [![许可证：Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2563EB.svg)](LICENSE)
 [![Vue 3.2+](https://img.shields.io/badge/Vue-3.2%2B-42B883.svg)](#安装)
 [![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6.svg)](#typescript-用法)
