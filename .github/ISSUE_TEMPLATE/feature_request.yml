@@ -1,0 +1,45 @@
+name: Feature request
+description: Propose an SDK capability or integration improvement
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Feature requests are ideas, not commitments. Please describe the problem before the proposed solution. The non-binding roadmap is in `docs/ROADMAP.md`.
+
+        For security issues, follow SECURITY.md instead of opening a public issue.
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What are you trying to build, and what is blocking you today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behaviour
+      description: What would you like the SDK to do? A prop, event, method, helper or documentation change, with a short code sketch if helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, or other designs that might solve the problem.
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and protocol impact
+      description: Would this change public props/events/types, the existing `/v1` protocol, server behavior, styling hooks or only documentation? Does it require a server release?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and the documentation before opening this request.
+          required: true
+        - label: I understand this request is not a commitment or a scheduled item.
+          required: true

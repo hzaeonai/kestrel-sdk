@@ -1,0 +1,58 @@
+{
+  "name": "@kestrel/vue3",
+  "version": "1.0.0",
+  "description": "Open-source Vue 3 component for Kestrel human verification: six challenge types, accessible interactions and privacy-first telemetry.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "keywords": [
+    "vue",
+    "vue3",
+    "captcha",
+    "human-verification",
+    "security",
+    "kestrel",
+    "typescript",
+    "component"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "main": "./dist/kestrel-vue3.umd.cjs",
+  "module": "./dist/kestrel-vue3.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/kestrel-vue3.js",
+      "require": "./dist/kestrel-vue3.umd.cjs"
+    },
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "npm run typecheck && vite build && npm run build:types && node scripts/check-dist.mjs",
+    "build:types": "vue-tsc -p tsconfig.build.json",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:dist": "node scripts/check-dist.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "vue": "^3.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@vitejs/plugin-vue": "5.2.4",
+    "typescript": "5.8.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.7",
+    "vue": "3.5.48",
+    "vue-tsc": "2.2.12"
+  }
+}

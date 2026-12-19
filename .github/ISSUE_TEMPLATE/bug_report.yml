@@ -1,0 +1,76 @@
+name: Bug report
+description: Report a reproducible problem in the Kestrel Vue 3 SDK
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Please redact tickets, tokens, customer data and secrets before posting logs or screenshots.
+
+        **Do not use this form for security vulnerabilities.** Follow SECURITY.md and use GitHub's private vulnerability reporting instead.
+  - type: input
+    id: sdk-version
+    attributes:
+      label: SDK version
+      description: The `@kestrel/vue3` version, for example 1.0.0.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: vue-version
+    attributes:
+      label: Vue version
+      placeholder: 3.5.48
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 140 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: server-version
+    attributes:
+      label: Kestrel server version (if known)
+      placeholder: 1.0.0
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the observed behaviour and how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Provide the smallest Vue snippet, repository link or exact steps that reproduce the problem. Do not include real tickets or credentials.
+      render: vue
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error codes and logs
+      description: Include SDK error codes, `data-state`, browser console/network details (redacted) and the matching Kestrel server logs if available.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and documentation before opening this report.
+          required: true
+        - label: I removed tickets, tokens, customer data and secrets from everything I posted.
+          required: true
+        - label: This is a bug report, not a security vulnerability.
+          required: true

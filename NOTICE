@@ -1,0 +1,34 @@
+Kestrel Vue 3 SDK
+Copyright 2026 the Kestrel project authors
+
+This product includes software developed by the Kestrel project authors and is
+licensed under the Apache License, Version 2.0. See the LICENSE file for the full
+license text.
+
+Trademarks
+----------
+
+"Kestrel", "Kestrel 锐识" and the Kestrel K logo are trademarks of the Kestrel
+project. The Apache License, Version 2.0 does not grant permission to use these
+marks, except as required for reasonable and customary use in describing the
+origin of the work and reproducing the content of the NOTICE file. Use of the
+marks in modified versions or derivative products does not imply endorsement.
+
+Bundled assets and third-party components
+-----------------------------------------
+
+The npm package does not bundle third-party fonts, images, icons or runtime
+dependencies. The Kestrel K mark and the widget's interface icons are inline SVG
+authored for this project.
+
+The stylesheet's font stack names locally installed fonts ("Geist", "Kestrel
+Sans SC", "Geist Mono") when the host page provides them, and otherwise falls
+back to system fonts. No fonts are downloaded or redistributed by the package.
+
+Challenge images shown by the widget are generated at runtime by the separately
+licensed Kestrel server and delivered to the browser as data URLs. They are not
+part of this repository or its packages.
+
+The Kestrel server, its challenge generation, risk policy, ticket storage and
+licensing are a separate commercial product and are not covered by the
+Apache-2.0 license for this SDK.
