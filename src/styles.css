@@ -212,7 +212,7 @@
 .kestrel-captcha .k-head__brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -223,14 +223,34 @@
   height: 28px;
 }
 
+.kestrel-captcha .k-head__wordmark {
+  flex: 0 0 auto;
+  color: #08101e;
+  font-family: var(--kst-font);
+  font-size: 14px;
+  font-weight: 780;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.kestrel-captcha .k-head__sep {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 12px;
+  background: var(--kst-border);
+}
+
 .kestrel-captcha .k-title {
+  flex: 0 1 auto;
   margin: 0;
   overflow: hidden;
-  color: var(--kst-text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
+  color: var(--kst-text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1221,6 +1241,12 @@
 .kestrel-captcha .k-foot__brand .k-mark {
   display: block;
   flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.kestrel-captcha .k-foot__brand {
+  text-transform: lowercase;
 }
 
 .kestrel-captcha .k-sr-only {
@@ -1295,7 +1321,7 @@
   }
 
   .kestrel-captcha .k-head__brand {
-    gap: 8px;
+    gap: 7px;
   }
 
   .kestrel-captcha .k-head__actions {
@@ -1309,7 +1335,7 @@
   }
 
   .kestrel-captcha .k-title {
-    font-size: 14.5px;
+    font-size: 12px;
   }
 
   .kestrel-captcha .k-prompt {

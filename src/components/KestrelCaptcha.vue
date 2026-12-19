@@ -751,10 +751,13 @@ defineExpose<KestrelCaptchaExpose>({
         :data-locale="activeLocale"
         tabindex="-1"
       >
-        <!-- Header: decorative brand mark, localized title, countdown, refresh and modal close. -->
+        <!-- Header: canonical Kestrel wordmark lockup, then the localized feature title
+             as a secondary label. Page titles are never used as the brand mark. -->
         <header class="k-head">
           <div class="k-head__brand">
             <BrandMark :size="28" :appearance="appearance" />
+            <span class="k-head__wordmark">{{ copy.brand }}</span>
+            <span class="k-head__sep" aria-hidden="true"></span>
             <h2 :id="titleId" class="k-title">{{ resolvedTitle }}</h2>
           </div>
           <div class="k-head__actions">
@@ -1018,7 +1021,7 @@ defineExpose<KestrelCaptchaExpose>({
         <footer class="k-foot">
           <span class="k-foot__hint">{{ footerHint }}</span>
           <span class="k-foot__brand">
-            <BrandMark :size="14" :appearance="appearance" />
+            <BrandMark :size="16" :appearance="appearance" />
             <span>{{ copy.brand }}</span>
           </span>
         </footer>

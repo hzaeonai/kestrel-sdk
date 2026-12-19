@@ -8,8 +8,8 @@
 |---|---|
 | [API.md](API.md) | 属性、事件、暴露的方法、状态、协议类型、导出辅助函数与无障碍说明。 |
 | [INTEGRATION.md](INTEGRATION.md) | 原生与 Vue 3 接入、登录流程、后端票据消费、弹窗模式、语言、标题、外观、UMD 与 Nuxt/SSR 挂载。 |
-| [THEMING.md](THEMING.md) | 全部 `--kst-*` 令牌及亮色/暗色默认值、尺寸、暗色外观、减少动态效果、品牌覆盖与稳定类名钩子。 |
-| [PROTOCOL.md](PROTOCOL.md) | `/v1` HTTP 协议：出题请求、六种响应结构、校验请求、`track.v1` 遥测、错误、票据、示例流程与版本兼容。 |
+| [THEMING.md](THEMING.md) | Aperture K 控件头尾品牌与标题分离、全部 `--kst-*` 令牌及亮色/暗色默认值、尺寸、暗色外观、减少动态效果、品牌覆盖与稳定类名钩子。 |
+| [PROTOCOL.md](PROTOCOL.md) | `/v1` HTTP 协议：出题请求、主题家族与偏好提示、六种响应结构、校验请求、`track.v1` 遥测、错误、票据、示例流程与版本兼容。 |
 | [FAQ.md](FAQ.md) | 排查安装、CORS、混合内容、加载失败、403/429、自动换题、语言、SSR、遥测与票据复用。 |
 | [ROADMAP.md](ROADMAP.md) | 正在考虑的想法 —— 不构成承诺。 |
 | [examples/README.zh-CN.md](../../examples/README.zh-CN.md) | 用 Vite + Vue 快速开始示例接入 Kestrel 服务端。 |

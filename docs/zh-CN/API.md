@@ -67,13 +67,13 @@ interface KestrelCaptchaProps {
 | `apiBase` | `string` | `''` | Kestrel 接口的路径前缀。末尾斜杠会被去掉；`''` 或 `'/'` 表示同源。`buildApiUrl` 会把它与 `/v1/challenge` 或 `/v1/verify` 拼接。 |
 | `scene` | `string` | `'login'` | 业务场景，随每次出题请求发送。服务端把票据的动作绑定到这个值。请保持非空，并在后端使用同一个字符串。 |
 | `siteKey` | `string` | `undefined` | 可选的站点标识。仅在值为真时加入请求。 |
-| `theme` | `string` | `undefined` | 可选的服务端主题 id。仅在值为真时加入请求。不是 CSS 主题。 |
+| `theme` | `string` | `undefined` | 可选的服务端视觉主题 id，仅在值为真时加入请求。不是 CSS 主题。内置主题共 16 套：10 套 photo 用于 `SLIDER`/`ROTATE`（默认 `ridge-dawn`），6 套 studio 用于点选/配对/计数（默认 `paper-studio`）；缺失、未知或跨家族 id 会被服务端忽略并回退到家族默认值。请始终以响应里的 `challenge.theme` 为准。 |
 | `locale` | `string` | `'zh-CN'` | 界面与题面语言。`en`、`en-*` 标签（不区分大小写，接受 `_`）变为 `en-US`；中文及其他任何标签变为 `zh-CN`。规范化结果既用于组件文案，也作为 `locale` 与 `client.language` 发送。改变它会触发重新加载并丢弃当前票据。 |
-| `title` | `string` | 本地化默认值（`安全验证` / `Security check`） | 会先去除首尾空白；非空值替换卡片标题，不做翻译。空值或纯空白回退到该语言的默认标题。 |
+| `title` | `string` | 本地化默认值（`安全验证` / `Security check`） | 会先去除首尾空白；非空值替换本地化的次级卡片标题，不做翻译。空值或纯空白回退到该语言的默认标题。Aperture K 头部与字标不受影响。 |
 | `mode` | `'inline' \| 'modal'` | `'inline'` | 内嵌模式原地渲染卡片。弹窗模式在打开时把对话框传送到 `body`；请用暴露的 `open()` / `close()` 操作。从弹窗切回内嵌会关闭已打开的对话框。 |
 | `appearance` | `'light' \| 'dark'` | `'light'` | 通过 `data-appearance` 选择令牌集。纯视觉变化，不会重新加载题目。 |
-| `preferredType` | `ChallengeType` | `undefined` | 实验室/测试用偏好，仅在提供时发送。除非服务端开启客户端偏好，否则会被忽略。生产登录流程不要传。 |
-| `preferredRecipe` | `string` | `undefined` | 实验室/测试用配方偏好，仅在提供时发送，规则同 `preferredType`。 |
+| `preferredType` | `ChallengeType` | `undefined` | 实验室/测试提示，仅在提供时发送。只有运营方策略允许该场景使用偏好（例如实验室的精确 `demo` 场景）且存在合规配方时，服务端才会考虑；否则忽略。生产登录/业务动作流程不要传。 |
+| `preferredRecipe` | `string` | `undefined` | 实验室/测试用配方提示，仅在提供时发送。场景与资格规则同 `preferredType`；首选配方必须已启用、场景匹配、运行时启用且风险允许。 |
 | `telemetryLevel` | `'full' \| 'minimal'` | `'full'` | `minimal` 会在出题请求与校验遥测中把环境信号限制为 `webdriver`、`language` 与 `timezone`。指针/点击行为采样仍会发送。 |
 | `autoLoad` | `boolean` | `true` | 为 `true` 时，组件在挂载与影响请求的属性变化后自动加载题目。为 `false` 时显示开始按钮；弹窗模式在调用 `open()` 时加载。 |
 | `headers` | `Record<string, string>` | `undefined` | 合并到 SDK 默认请求头（`Accept`、`Content-Type`）之上的自定义请求头，适用于 CSRF 令牌等场景。不要在浏览器端放置密钥。 |

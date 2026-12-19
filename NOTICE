@@ -8,7 +8,7 @@ license text.
 Trademarks
 ----------
 
-"Kestrel", "Kestrel 锐识" and the Kestrel K logo are trademarks of the Kestrel
+"Kestrel", "Kestrel 锐识" and the Aperture K logo are trademarks of the Kestrel
 project. The Apache License, Version 2.0 does not grant permission to use these
 marks, except as required for reasonable and customary use in describing the
 origin of the work and reproducing the content of the NOTICE file. Use of the
@@ -18,7 +18,7 @@ Bundled assets and third-party components
 -----------------------------------------
 
 The npm package does not bundle third-party fonts, images, icons or runtime
-dependencies. The Kestrel K mark and the widget's interface icons are inline SVG
+dependencies. The Aperture K mark and the widget's interface icons are inline SVG
 authored for this project.
 
 The stylesheet's font stack names locally installed fonts ("Geist", "Kestrel

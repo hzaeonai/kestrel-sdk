@@ -58,6 +58,7 @@
 - **默认支持无障碍。** 支持指针、触摸与键盘操作，具备清晰的焦点样式、ARIA 角色与数值文本、礼貌播报的实时区域、弹窗焦点循环，并响应 `prefers-reduced-motion`。
 - **隐私优先的遥测。** 有界的指针与点击采样，加上非侵入式的环境信号。SDK 从不读取表单值、页面文本、存储内容或第三方状态。
 - **端到端本地化。** `zh-CN` 与 `en-US` 词典覆盖全部可见文案与无障碍标签；规范化后的语言标识也会随出题请求发送，保证服务端题面与卡片语言一致。
+- **Aperture K 品牌识别。** 卡片头部使用官方 Aperture K 内联 SVG，后接小写 `kestrel` 字标（中文为 `kestrel 锐识`），再以分隔线隔开本地化次级标题 `安全验证` / `Security check`；页脚的小号标识重复 Aperture K 与字标。页面标题不属于 Logo，设置 `title` 只替换标题。
 - **可定制主题且自包含。** 内置亮色与暗色两套令牌，可覆盖的 `--kst-*` CSS 变量与稳定的类名钩子。不加载远程字体、图片、CDN，也没有运行时依赖，唯一对等依赖是 Vue。
 - **可预期的生命周期。** 15 秒请求超时、属性变化时中止旧请求、答案不匹配或过期后自动换题，而风险、限流、授权与传输异常只显示明确的错误和重试入口。
 - **类型完备，易于测试。** 严格 TypeScript、ESM 与 UMD 两种产物、所有导出的类型声明，仓库内含 75 项单元测试。
@@ -174,11 +175,11 @@ SDK 从不调用你的登录接口，不校验票据，也不会在控制台输�
 | `siteKey` | `string` | — | 可选的站点标识，仅在提供时发送。 |
 | `theme` | `string` | — | 可选的服务端视觉主题 id，仅在提供时发送。它不是 SDK 的 CSS 主题；改样式请用 CSS 变量。 |
 | `locale` | `string` | `'zh-CN'` | 界面与题面语言。`en` / `en-*` 规范化为 `en-US`；中文及其他标签规范化为 `zh-CN`。规范化结果同时作为 `locale` 与 `client.language` 发送。 |
-| `title` | `string` | 本地化默认值 | 非空时覆盖卡片标题（`安全验证` / `Security check`）。不会自动翻译。 |
+| `title` | `string` | 本地化默认值 | 非空时覆盖本地化的次级卡片标题（默认 `安全验证` / `Security check`）。Aperture K 与字标头部保持不变；标题不会自动翻译。 |
 | `mode` | `'inline' \| 'modal'` | `'inline'` | 内嵌卡片，或由 `open()` 打开、`close()` 关闭的居中弹窗。 |
 | `appearance` | `'light' \| 'dark'` | `'light'` | 亮色或暗色 `--kst-*` 令牌集，同时在根节点设置 `data-appearance`。 |
-| `preferredType` | `ChallengeType` | — | 实验室/测试用偏好，仅在提供时发送。只有服务端开启客户端偏好时才会生效；生产环境不要传。 |
-| `preferredRecipe` | `string` | — | 实验室/测试用配方偏好，仅在提供时发送。生产环境不要传。 |
+| `preferredType` | `ChallengeType` | — | 实验室/测试提示，仅在提供时发送。只有运营方策略允许该场景使用偏好（例如实验室的精确 `demo` 场景）且存在合规配方时，服务端才会考虑；绝不会凌驾于风险或服务端策略之上。生产登录/业务动作流程请省略。 |
+| `preferredRecipe` | `string` | — | 实验室/测试用配方提示，仅在提供时发送。场景与资格规则同 `preferredType`；生产登录/业务动作流程请省略。 |
 | `telemetryLevel` | `'full' \| 'minimal'` | `'full'` | `minimal` 时信号对象只保留 `webdriver`、`language` 与 `timezone`。指针与点击采样照常发送。 |
 | `autoLoad` | `boolean` | `true` | 为 `false` 时先显示开始按钮。弹窗模式在调用 `open()` 时加载题目。 |
 | `headers` | `Record<string, string>` | — | 合并到默认 `Accept` / `Content-Type` 之上的附加请求头。不要把密钥放进浏览器端代码。 |
@@ -399,4 +400,4 @@ LICENSE               Apache License 2.0
 
 欢迎提交 issue 与拉取请求。开始前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，遵守 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要公开发 issue。一般问题与支持渠道见 [SUPPORT.md](SUPPORT.md)。
 
-本项目采用 [Apache-2.0](LICENSE) 许可证。“Kestrel”、“Kestrel 锐识”与 Kestrel K 标识是 Kestrel 项目的商标，该许可证不授予商标使用权，详见 [NOTICE](NOTICE)。Kestrel 服务端是单独授权的另一款产品，不属于本仓库。
+本项目采用 [Apache-2.0](LICENSE) 许可证。“Kestrel”、“Kestrel 锐识”与 Aperture K 标志是 Kestrel 项目的商标，该许可证不授予商标使用权，详见 [NOTICE](NOTICE)。Kestrel 服务端是单独授权的另一款产品，不属于本仓库。

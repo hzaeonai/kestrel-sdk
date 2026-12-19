@@ -73,6 +73,11 @@ backend a one-time ticket to consume before a sensitive action.
 - **Localized end to end.** `zh-CN` and `en-US` dictionaries cover every visible
   string and accessible label. The normalized locale is also sent in the
   challenge request so the server prompt matches the card.
+- **Aperture K identity.** The card header pairs the official Aperture K inline
+  SVG with the lowercase `kestrel` wordmark (`kestrel 锐识` in Chinese) and a
+  divider before the localized secondary title `安全验证` / `Security check`.
+  The small footer repeats the Aperture K and wordmark. The page title is not
+  part of the logo; setting `title` changes only that title.
 - **Themeable and self-contained.** Light and dark token sets, overrideable
   `--kst-*` CSS variables and stable class hooks. No remote fonts, images, CDNs
   or runtime dependencies — Vue is the only peer.
@@ -219,11 +224,11 @@ contract. The server itself is not part of this Apache-2.0 repository.
 | `siteKey` | `string` | — | Optional site identifier, sent only when provided. |
 | `theme` | `string` | — | Optional server-side visual theme id, sent only when provided. This is not the SDK's CSS theme; use CSS variables for that. |
 | `locale` | `string` | `'zh-CN'` | UI copy and prompt language. `en` / `en-*` normalize to `en-US`; Chinese and any other tag normalize to `zh-CN`. The normalized value is sent as `locale` and `client.language`. |
-| `title` | `string` | localized | Overrides the localized card title when non-empty. Not translated automatically. |
+| `title` | `string` | localized | Overrides the localized secondary card title when non-empty (`安全验证` / `Security check` by default). The Aperture K rule/wordmark header stays; the title is not translated automatically. |
 | `mode` | `'inline' \| 'modal'` | `'inline'` | Embedded card, or a centered dialog opened with `open()` and dismissed with `close()`. |
 | `appearance` | `'light' \| 'dark'` | `'light'` | Light or dark `--kst-*` token set. Sets `data-appearance` on the root. |
-| `preferredType` | `ChallengeType` | — | Lab/test preference, sent only when provided. The server honors it only when client preference is enabled; omit it in production. |
-| `preferredRecipe` | `string` | — | Lab/test recipe preference, sent only when provided. Omit it in production. |
+| `preferredType` | `ChallengeType` | — | Lab/test hint, sent only when provided. The server considers it only when its operator policy allows preference for that scene (for example the exact `demo` scene of a lab) and an eligible recipe exists; it never overrides risk or server policy. Omit it from production login/action flows. |
+| `preferredRecipe` | `string` | — | Lab/test recipe hint, sent only when provided. Subject to the same scene/eligibility rules as `preferredType`; omit from production login/action flows. |
 | `telemetryLevel` | `'full' \| 'minimal'` | `'full'` | `minimal` keeps only `webdriver`, `language` and `timezone` in the signal object. Pointer and click samples are still sent. |
 | `autoLoad` | `boolean` | `true` | `false` shows a start button first. In modal mode the challenge loads when `open()` is called. |
 | `headers` | `Record<string, string>` | — | Extra headers merged over the default `Accept` / `Content-Type` headers. Never put secrets in a browser bundle. |
@@ -558,7 +563,7 @@ vulnerabilities privately as described in [SECURITY.md](SECURITY.md) — not in 
 public issue. General questions and support routes are in
 [SUPPORT.md](SUPPORT.md).
 
-This project is licensed under [Apache-2.0](LICENSE). "Kestrel" and the Kestrel
+This project is licensed under [Apache-2.0](LICENSE). "Kestrel" and the Aperture
 K mark are trademarks of the Kestrel project; the license does not grant
 trademark rights. See [NOTICE](NOTICE). The Kestrel server is a separate product
 with its own commercial license and is not part of this repository.

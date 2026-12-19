@@ -31,6 +31,10 @@ SDK 提供一份自包含的样式表、一组 `--kst-*` 自定义属性，以�
   </tr>
 </table>
 
+## 品牌识别
+
+组件自带一套固定的小型 Aperture K lockup；它不属于 CSS 令牌，也不是页面标题。头部以装饰性内联 SVG 绘制官方 Aperture K，后接小写品牌字标（中文 `kestrel 锐识`，英文 `kestrel`）、分隔线以及本地化次级标题（默认 `安全验证` / `Security check`，可被 `title` 覆盖）。页脚重复 Aperture K 与小写字标，并在最窄断点隐藏。标题是任务标题，不是品牌标志；自定义 `title` 只替换该次级标题。围绕它定制样式时请保持官方标志的比例与配色；`theme` 改变服务端题目画面，不改变组件品牌标识。
+
 ## 样式如何交付
 
 引入一次样式表，可以放在自己的重置样式之前或之后，但覆盖样式要放在它之后：
@@ -40,7 +44,7 @@ import '@kestrel/vue3/style.css';
 ```
 
 - 所有规则都限定在 `.kestrel-captcha` 下；样式不会影响组件子树之外的元素。`@keyframes` 名称以 `kst-` 为前缀。
-- 不会下载字体、图片、图标或其他资源。Kestrel K 标识是组件内的内联 SVG；题目图片是服务端返回的 data URL。
+- 不会下载字体、图片、图标或其他资源。Aperture K 标志是组件内的内联 SVG；题目图片是服务端返回的 data URL。
 - 样式表单独导出，不会在运行时自动注入。包导出项见 [API.md](API.md)。
 - [类名钩子](#类名钩子)中列出的类名与状态属性是公开的样式与测试接口。其余都是内部标记，可能在不通知的情况下变化。
 
@@ -52,7 +56,7 @@ import '@kestrel/vue3/style.css';
 |---|---|
 | 内嵌根 `.kestrel-captcha--inline` | `width: 100%`、`max-width: 420px`，块级元素。 |
 | 卡片 `.k-card` | `width: 100%`、`max-width: 420px`，内边距 `16px 18px 12px`，1px 边框，`--kst-card-radius`（14px）与 `--kst-shadow`。 |
-| 头部 `.k-head` | 最小高度 36px，底部 12px 外边距与一条细线。标题 15px / 600。 |
+| 头部 `.k-head` | 最小高度 36px，底部 12px 外边距与一条细线。品牌 lockup 使用 28px Aperture K；次级标题 15px / 600。 |
 | 图标按钮 `.k-icon-btn` | 36×36px；刷新按钮与弹窗关闭按钮。 |
 | 题面 `.k-prompt` | 15.5px / 600，位于画布上方。 |
 | 画布 `.k-canvas` | 宽度 100%，宽高比由服务端的 `canvas.width / canvas.height` 决定（内置配方为 360×240 逻辑单位），1px 边框，`--kst-canvas-radius`（10px）。 |

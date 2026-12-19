@@ -67,12 +67,19 @@ Kestrel 服务端会为出题、校验与错误响应标记 `Cache-Control: no-s
 | `locale` | 是 | SDK 发送 `zh-CN` 或 `en-US`。直接调用服务端时，服务端识别 `en*` 与 `zh*`；缺失或未知标签会回退到服务端配置的默认语言。 |
 | `client` | 是 | 客户端描述：`sdkVersion`、`timezone`、`language` 与 `signals`。在 SDK 中，`client.language` 就是规范化后的请求语言。 |
 | `siteKey` | 否 | 可选的站点标识，原样传递。未提供时省略。 |
-| `theme` | 否 | 可选的服务端主题 id，格式为 `[A-Za-z0-9_-]{1,32}`。未知或格式错误的 id 会回退到服务端默认主题。响应中的 `theme` 才是实际使用的主题。未提供时省略。 |
-| `preferredType` | 否 | 六种题型 id 之一。只有服务端开启客户端偏好（面向实验室与演示）时才会生效。生产环境不要发送；未提供时省略。 |
-| `preferredRecipe` | 否 | 服务端配方 id。与 `preferredType` 遵循相同的偏好规则。SDK 不会猜测有效配方。 |
+| `theme` | 否 | 可选的服务端主题 id，格式为 `[A-Za-z0-9_-]{1,32}`。16 套内置主题分为十套 **photo**（用于 `SLIDER`/`ROTATE`，默认 `ridge-dawn`）与六套 **studio**（用于 `ICON_PICK`/`SOLID_PICK`/`ICON_PAIR`/`SHAPE_COUNT`，默认 `paper-studio`）。只有 id 属于所选题型家族时服务端才采用；缺失、未知、格式错误或跨家族 id 回退为该家族默认值；响应中的 `theme` 始终是实际使用的主题。未提供时省略。 |
+| `preferredType` | 否 | 六种题型 id 之一。实验室/测试提示，只有服务端策略允许该精确场景使用偏好（例如演示/实验室场景）、存在合规配方且风险策略允许时才会被考虑；绝不凌驾于风险、停用配方、场景/资格或服务端固定策略之上。生产登录/业务动作流程请省略。 |
+| `preferredRecipe` | 否 | 服务端配方 id。场景/权限与资格规则同 `preferredType`；合规的首选配方先于合规的首选题型被考虑。SDK 不会猜测有效配方。 |
 | `client.signals` | 是 | 下文描述的环境信号。 |
 
 SDK 会省略可选字段，而不是发送 `null`。
+
+内置 photo 家族为 `ridge-dawn`（默认）、`quiet-coast`、`city-rain`、
+`forest-path`、`desert-dusk`、`alpine-lake`、`harbor-town`、`golden-field`、
+`snow-road`、`island-cliff`；studio 家族为 `paper-studio`（默认）、
+`blueprint`、`plaster-wall`、`linen`、`slate`、`terrazzo`。只有运营方为该场景
+开启偏好时，服务端才会接受 `preferredRecipe`/`preferredType`（例如实验室的精确
+`demo` 场景）；生产登录场景请勿发送并交由服务端策略决定。
 
 ### 客户端信号
 

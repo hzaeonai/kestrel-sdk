@@ -344,9 +344,13 @@ watch(
 </template>
 ```
 
-- `title` overrides the card title text. It is not translated by the SDK; pass a
-  localized string yourself if you use it with a language switcher.
-- `theme` selects a server-side image theme. It is unrelated to CSS theming.
+- `title` overrides the secondary card title text (`安全验证` / `Security check`
+  by default). It is not translated by the SDK; pass a localized string yourself
+  if you use it with a language switcher. The Aperture K + lowercase wordmark
+  header is a separate brand lockup and is not replaced by `title`.
+- `theme` selects a server-side image theme. It is unrelated to CSS theming;
+  photo themes are for `SLIDER`/`ROTATE`, studio themes for pick/pair/count,
+  and the returned `theme` is authoritative if the server falls back.
 - `appearance` selects the light or dark token set. The SDK does not follow
   `prefers-color-scheme` on its own; bind it to your own preference or media
   query listener.

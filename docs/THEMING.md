@@ -36,6 +36,19 @@ Chinese ones.
   </tr>
 </table>
 
+## Brand identity
+
+The component owns a small, fixed Aperture K lockup; it is not a CSS token or
+the page's title. The header renders the official Aperture K as a decorative
+inline SVG, followed by the lowercase brand wordmark (`kestrel 锐识` in Chinese,
+`kestrel` in English), a divider and the secondary localized title (`安全验证` /
+`Security check` unless overridden by `title`). The footer repeats the Aperture
+K mark with the lowercase wordmark and is hidden at the narrowest breakpoint.
+The title is a task heading, not the brand mark; a custom `title` changes only
+that secondary heading. Keep the supplied mark's proportions and palette if you
+restyle around it; `theme` changes the server's challenge artwork, not this
+component identity.
+
 ## How styles are delivered
 
 Import the stylesheet once, after or before your own reset — but load your
@@ -47,7 +60,7 @@ import '@kestrel/vue3/style.css';
 
 - All rules are scoped under `.kestrel-captcha`; the CSS does not style elements
   outside the component subtree. `@keyframes` names are prefixed `kst-`.
-- No fonts, images, icons or other assets are fetched. The Kestrel K mark is an
+- No fonts, images, icons or other assets are fetched. The Aperture K mark is an
   inline SVG in the component. Challenge images are data URLs returned by the
   server.
 - The stylesheet is exported separately; it is not injected at runtime. See
@@ -66,7 +79,7 @@ the card itself is capped at 420px. Use a wrapper or override the inline root's
 |---|---|
 | Inline root `.kestrel-captcha--inline` | `width: 100%`, `max-width: 420px`; block-level. |
 | Card `.k-card` | `width: 100%`, `max-width: 420px`, padding `16px 18px 12px`, 1px border, `--kst-card-radius` (14px) and `--kst-shadow`. |
-| Header `.k-head` | Minimum height 36px, 12px bottom margin and bottom hairline. Title is 15px / 600. |
+| Header `.k-head` | Minimum height 36px, 12px bottom margin and bottom hairline. The brand lockup uses a 28px Aperture K; the secondary title is 15px / 600. |
 | Icon buttons `.k-icon-btn` | 36×36px; refresh and modal close buttons. |
 | Prompt `.k-prompt` | 15.5px / 600, above the canvas. |
 | Canvas `.k-canvas` | 100% width, aspect ratio supplied by the server's `canvas.width / canvas.height` (360×240 logical in the shipped recipes), 1px border, `--kst-canvas-radius` (10px). |

@@ -9,8 +9,8 @@ quick start and API summary. These guides go deeper.
 |---|---|
 | [API.md](API.md) | Complete props, events, exposed methods, state, protocol types, exported helpers and accessibility notes. |
 | [INTEGRATION.md](INTEGRATION.md) | Vanilla and Vue 3 setup, login flow, backend ticket consumption, modal mode, locale, title, appearance, UMD and Nuxt/SSR mounting. |
-| [THEMING.md](THEMING.md) | Every `--kst-*` token with light and dark defaults, sizing, dark appearance, reduced motion, brand overrides and stable class hooks. |
-| [PROTOCOL.md](PROTOCOL.md) | The `/v1` HTTP protocol: challenge request, six response shapes, verify request, `track.v1` telemetry, errors, tickets, sample flows and versioning. |
+| [THEMING.md](THEMING.md) | The Aperture K widget header/footer and title separation, every `--kst-*` token with light and dark defaults, sizing, dark appearance, reduced motion, brand overrides and stable class hooks. |
+| [PROTOCOL.md](PROTOCOL.md) | The `/v1` HTTP protocol: challenge request, theme families and preference hints, six response shapes, verify request, `track.v1` telemetry, errors, tickets, sample flows and versioning. |
 | [FAQ.md](FAQ.md) | Troubleshooting installation, CORS, mixed content, load failures, 403/429, auto-refresh, locale, SSR, telemetry and ticket reuse. |
 | [ROADMAP.md](ROADMAP.md) | Ideas under consideration — not commitments. |
 | [examples/README.md](../examples/README.md) | Running the Vite + Vue quickstart against a Kestrel server. |

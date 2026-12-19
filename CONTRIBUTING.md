@@ -110,5 +110,5 @@ documentation. Maintainers may ask for changes or decline a change that does
 not fit the project's scope.
 
 By contributing, you agree that your contribution is licensed under the
-[Apache License 2.0](LICENSE). "Kestrel", "Kestrel 锐识" and the Kestrel K mark
+[Apache License 2.0](LICENSE). "Kestrel", "Kestrel 锐识" and the Aperture K mark
 are trademarks of the Kestrel project; see [NOTICE](NOTICE).

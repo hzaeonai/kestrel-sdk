@@ -143,7 +143,7 @@ SDK 只提供两份词典。`en`、`en-*`（不区分大小写，接受 `_`）�
 
 ### 自定义 `title` 没有跟随语言切换
 
-`title` 是显式覆盖项，不会经过 SDK 词典。使用语言切换时，请自己计算标题（例如 `const title = computed(() => locale.value === 'zh-CN' ? '会员登录' : 'Member sign-in')`），或者不传 `title`，使用内置的本地化标题。
+`title` 是显式覆盖项，不会经过 SDK 词典。使用语言切换时，请自己计算标题（例如 `const title = computed(() => locale.value === 'zh-CN' ? '会员登录' : 'Member sign-in')`），或者不传 `title`，使用内置的本地化标题。头部里的 Aperture K 与小写品牌字标独立于该标题，设置 `title` 不会改变品牌标识。
 
 ### 怎么跟随系统暗色模式？
 
@@ -163,7 +163,7 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### `theme="ridge-dawn"` 为什么不改变页面颜色？
 
-`theme` 属性是**服务端图片主题 id**，它改变服务端生成的题目画面，而不是 SDK 的 CSS。组件颜色请使用 [THEMING.md](THEMING.md) 中的 `--kst-*` 令牌。不传 `theme` 时由服务端选择默认主题；响应里的 `theme` 字段表示实际使用的主题。
+`theme` 属性是**服务端图片主题 id**，它改变服务端生成的题目画面，而不是 SDK 的 CSS。组件颜色请使用 [THEMING.md](THEMING.md) 中的 `--kst-*` 令牌。不传 `theme` 时由服务端选择默认主题。16 套内置主题按家族使用：10 套 photo 用于 `SLIDER`/`ROTATE`（默认 `ridge-dawn`），6 套 studio 用于点选/配对/计数（默认 `paper-studio`）。缺失、未知或跨家族 id 会回退为家族默认值；响应里的 `theme` 字段始终表示实际使用的主题。
 
 ### 可以配合 Tailwind 或其他 CSS 框架吗？
 
@@ -187,7 +187,7 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### `preferredType` / `preferredRecipe` 没有生效
 
-这两个属性是实验室/测试偏好。只有服务端开启客户端偏好时才会生效，而且不会凌驾于服务端策略之上。它们不是在生产环境强制题型的手段。生产流程请省略。
+这两个属性是实验室/测试提示。只有服务端策略允许该精确场景使用偏好（例如实验室的 `demo` 场景）、所请求的配方/题型合规（启用、场景匹配、未被服务端策略停用且风险允许）时才会被考虑，且绝不凌驾于服务端策略之上。它们不是在生产环境强制题型的手段。生产登录/业务动作流程请省略；SDK 不会猜测或强制有效配方。
 
 ### 怎么拿到票据？
 

@@ -4,6 +4,32 @@ All notable changes to `@kestrel/vue3` are recorded here. The project follows
 [Semantic Versioning](https://semver.org/) for the package API and documents the
 wire protocol separately in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
+## Unreleased
+
+_Updated 2026-12-19._
+
+### Changed
+
+- Replaced the provisional card branding with the official **Aperture K**
+  identity. The header now shows the Aperture K inline SVG, the lowercase
+  `kestrel` wordmark (`kestrel 锐识` in Chinese) and a divider before the
+  localized secondary title (`安全验证` / `Security check`). The footer repeats
+  the small Aperture K wordmark. A custom `title` changes only the secondary
+  title; the brand lockup is separate and no longer shares a text container with
+  the page heading. Props, events and exposed methods are unchanged.
+- Expanded source JSDoc/TSDoc comments without runtime behavior changes.
+- Clarified in the README, FAQ, API, protocol and theming guides that `theme` is
+  a server-side image theme (ten photo themes for `SLIDER`/`ROTATE`, six studio
+  themes for pick/pair/count; the server falls back to the family default and
+  its returned `theme` is authoritative), and that `preferredType` /
+  `preferredRecipe` are lab hints considered only where the server enables
+  preference for that scene and the requested recipe/type is eligible.
+
+### Verification
+
+- 75 unit tests in 6 files, `typecheck`, `build` and `pack` pass
+  with the final sources; the bundled widget screenshots are regenerated.
+
 ## 1.0.0
 
 The first public release of the Kestrel Vue 3 SDK. Protocol `apiVersion: "1.0"`,

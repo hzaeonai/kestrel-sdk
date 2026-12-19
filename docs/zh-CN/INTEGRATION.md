@@ -290,8 +290,8 @@ watch(
 </template>
 ```
 
-- `title` 会覆盖卡片标题文字。SDK 不翻译它；如果配合语言切换使用，请自己传入对应语言的字符串。
-- `theme` 选择服务端的图片主题，与 CSS 主题无关。
+- `title` 会覆盖次级卡片标题文字（默认 `安全验证` / `Security check`）。SDK 不翻译它；如果配合语言切换使用，请自己传入对应语言的字符串。头部的 Aperture K 与小写字标属于独立品牌 lockup，不会被 `title` 替换。
+- `theme` 选择服务端的图片主题，与 CSS 主题无关；photo 主题用于 `SLIDER`/`ROTATE`，studio 主题用于点选/配对/计数，若服务端回退，以返回的 `theme` 为准。
 - `appearance` 选择亮色或暗色令牌集。SDK 不会自动跟随 `prefers-color-scheme`；请根据自己的偏好或媒体查询监听器绑定它。
 - 如需调整颜色、圆角、字体等样式，可以加一层包装类并覆盖 `--kst-*` 令牌。全部令牌与暗色覆盖见 [THEMING.md](THEMING.md)。
 

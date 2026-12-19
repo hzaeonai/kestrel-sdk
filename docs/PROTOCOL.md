@@ -83,12 +83,21 @@ use the HTTP statuses listed under [errors](#errors-and-status-codes).
 | `locale` | yes | `zh-CN` or `en-US` from the SDK. For direct callers the server recognizes `en*` and `zh*`; missing or unknown tags fall back to the server's configured default locale. |
 | `client` | yes | Client descriptor: `sdkVersion`, `timezone`, `language` and `signals`. `client.language` is the normalized request locale in the SDK. |
 | `siteKey` | no | Optional site identifier, forwarded as-is. Omitted when not provided. |
-| `theme` | no | Optional server-side theme id, `[A-Za-z0-9_-]{1,32}`. Unknown or malformed ids fall back to the server default. The response's `theme` is the theme actually used. Omitted when not provided. |
-| `preferredType` | no | One of the six challenge type ids. Honored only when the server enables client preference (intended for labs and demos). Omitted in production and when not provided. |
-| `preferredRecipe` | no | A server recipe id. Subject to the same preference rules as `preferredType`. The SDK never guesses a valid recipe. |
+| `theme` | no | Optional server-side theme id, `[A-Za-z0-9_-]{1,32}`. The 16 built-in themes are ten **photo** themes for `SLIDER`/`ROTATE` (default `ridge-dawn`) and six **studio** themes for `ICON_PICK`/`SOLID_PICK`/`ICON_PAIR`/`SHAPE_COUNT` (default `paper-studio`). The server honors the id only when it belongs to the chosen type's family; missing, unknown, malformed or cross-family ids fall back to that family default. The response's `theme` is always the theme actually used. Omitted when not provided. |
+| `preferredType` | no | One of the six challenge type ids. A lab/test hint considered only when the server's policy allows preference for that exact scene (for example a demo/lab scene), an eligible recipe exists and risk policy permits it. It never overrides risk, disabled recipes, scene/eligibility or fixed server policy. Omit in production login/action flows. |
+| `preferredRecipe` | no | A server recipe id. Subject to the same scene/permission and eligibility rules as `preferredType`; an eligible preferred recipe is considered before an eligible preferred type. The SDK never guesses a valid recipe. |
 | `client.signals` | yes | Environment signals described below. |
 
 Optional fields are omitted rather than sent as `null` by the SDK.
+
+The built-in photo family is `ridge-dawn` (default), `quiet-coast`,
+`city-rain`, `forest-path`, `desert-dusk`, `alpine-lake`, `harbor-town`,
+`golden-field`, `snow-road`, `island-cliff`; the studio family is
+`paper-studio` (default), `blueprint`, `plaster-wall`, `linen`, `slate`,
+`terrazzo`. A server can accept `preferredRecipe`/`preferredType` only where
+the operator enables a preference for that scene (for example the exact `demo`
+scene of a lab); production login scenes should leave them unset and rely on
+server policy.
 
 ### Client signals
 
