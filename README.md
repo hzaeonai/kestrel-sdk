@@ -1,18 +1,19 @@
-# Kestrel Vue 3 SDK
-
-**English** | [简体中文](README.zh-CN.md)
-
-![Kestrel Vue 3 SDK — one component for six challenge types, strict zh-CN/en-US localization and accessible interactions](docs/screenshots/en/sdk-banner.png)
-
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2563EB.svg)](LICENSE)
-[![Vue 3.2+](https://img.shields.io/badge/Vue-3.2%2B-42B883.svg)](#installation)
-[![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6.svg)](#typescript-usage)
-[![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-111827.svg)](#features)
-[![Tests: 75 passing](https://img.shields.io/badge/tests-75%20passing-079455.svg)](#development-and-testing)
-
-**Risk-adaptive human verification for Vue 3** — one typed component that renders
-server-issued challenges, collects bounded interaction telemetry, and hands your
-backend a one-time ticket to consume before a sensitive action.
+<div align="center">
+  <p><strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
+  <h1>Kestrel Vue 3 SDK</h1>
+  <p><strong>Risk-adaptive human verification for Vue 3</strong> — one typed component that renders server-issued challenges, collects bounded interaction telemetry, and hands your backend a one-time ticket to consume before a sensitive action.</p>
+  <h3>Versions &amp; compatibility</h3>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2563EB.svg" alt="License: Apache-2.0"></a>&nbsp;
+    <a href="#installation"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
+    <a href="#typescript-usage"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript typed"></a>&nbsp;
+    <a href="#features"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="Runtime dependencies: 0"></a>&nbsp;
+    <a href="#development-and-testing"><img src="https://img.shields.io/badge/tests-75%20passing-079455.svg" alt="Tests: 75 passing"></a>
+  </p>
+  <p>
+    <a href="docs/screenshots/en/sdk-banner.png"><img src="docs/screenshots/en/sdk-banner.png" alt="Kestrel Vue 3 SDK — one component for six challenge types, strict zh-CN/en-US localization and accessible interactions"></a>
+  </p>
+</div>
 
 > **This repository contains the open-source browser SDK only.** Challenge
 > generation, answer verification, risk decisions, ticket consumption and

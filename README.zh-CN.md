@@ -1,16 +1,19 @@
-# Kestrel Vue 3 SDK
-
-[English](README.md) | **简体中文**
-
-![Kestrel Vue 3 SDK — 一个组件支持六类题型、严格中英文与无障碍交互](docs/screenshots/zh-CN/sdk-banner.png)
-
-[![许可证：Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2563EB.svg)](LICENSE)
-[![Vue 3.2+](https://img.shields.io/badge/Vue-3.2%2B-42B883.svg)](#安装)
-[![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6.svg)](#typescript-用法)
-[![运行时依赖：0](https://img.shields.io/badge/runtime%20deps-0-111827.svg)](#特性)
-[![测试：75 项通过](https://img.shields.io/badge/tests-75%20passing-079455.svg)](#开发与测试)
-
-**面向 Vue 3 的风险自适应人机验证** —— 一个类型完备的组件，负责渲染服务端下发的题目、采集有界的交互遥测，并把一次性票据交给你的后端，在敏感操作前完成消费。
+<div align="center">
+  <p><a href="README.md">English</a> | <strong>简体中文</strong></p>
+  <h1>Kestrel Vue 3 SDK</h1>
+  <p><strong>面向 Vue 3 的风险自适应人机验证</strong> —— 一个类型完备的组件，负责渲染服务端下发的题目、采集有界的交互遥测，并把一次性票据交给你的后端，在敏感操作前完成消费。</p>
+  <h3>版本与兼容性</h3>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2563EB.svg" alt="许可证：Apache-2.0"></a>&nbsp;
+    <a href="#安装"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
+    <a href="#typescript-用法"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript 类型支持"></a>&nbsp;
+    <a href="#特性"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="运行时依赖：0"></a>&nbsp;
+    <a href="#开发与测试"><img src="https://img.shields.io/badge/tests-75%20passing-079455.svg" alt="测试：75 项通过"></a>
+  </p>
+  <p>
+    <a href="docs/screenshots/zh-CN/sdk-banner.png"><img src="docs/screenshots/zh-CN/sdk-banner.png" alt="Kestrel Vue 3 SDK — 一个组件支持六类题型、严格中英文与无障碍交互"></a>
+  </p>
+</div>
 
 > **本仓库只包含开源的浏览器端 SDK。** 题目生成、答案校验、风险判定、票据消费与授权都在 Kestrel 服务端完成。服务端是单独授权的私有化商业产品，不包含在本仓库中。SDK 本身采用 Apache-2.0 许可证。
 
