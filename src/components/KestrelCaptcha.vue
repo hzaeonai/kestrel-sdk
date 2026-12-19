@@ -1,4 +1,16 @@
 <script setup lang="ts">
+/**
+ * KestrelCaptcha — root card, state machine and public component API.
+ *
+ * Owns request epochs/AbortControllers, TTL countdown, verify/retry policy,
+ * modal accessibility (region/dialog, focus trap, scroll lock) and telemetry
+ * assembly. All visible copy comes from the active locale dictionary.
+ *
+ * QA/host hooks: root `.kestrel-captcha` exposes `data-state`,
+ * `data-kestrel-ready` ("true" only while ready), `data-locale`, `data-mode`,
+ * `data-interaction`, `data-challenge-type`, `data-appearance`; `.k-card`
+ * repeats `data-state` / `data-kestrel-ready` / `data-locale`.
+ */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import BrandMark from './BrandMark.vue';
 import ClickInteraction from './ClickInteraction.vue';
@@ -41,6 +53,7 @@ import {
 } from '../types';
 import { clamp01 } from '../utils';
 
+// Defaults mirror the public API; `locale` stays free-form and is normalized below.
 const props = withDefaults(defineProps<KestrelCaptchaProps>(), {
   apiBase: '',
   scene: 'login',
@@ -51,6 +64,7 @@ const props = withDefaults(defineProps<KestrelCaptchaProps>(), {
   autoLoad: true,
 });
 
+// `verified` = ALLOW/PASS; `error` = transport; `failed` = rejection/TTL; `loaded`/`closed` = lifecycle.
 const emit = defineEmits<{
   (event: 'verified', payload: VerifiedEvent): void;
   (event: 'failed', payload: FailedEvent): void;
@@ -59,67 +73,104 @@ const emit = defineEmits<{
   (event: 'closed'): void;
 }>();
 
+// Per-instance ids keep `aria-labelledby` unique across multiple cards.
 const instanceId = Math.random().toString(36).slice(2, 8);
 const titleId = `kst-title-${instanceId}`;
+// Normalize once: copy, children, request body and telemetry all share it.
 const activeLocale = computed(() => normalizeLocale(props.locale));
 const copy = computed(() => getCopy(activeLocale.value));
+// A blank/whitespace host title falls back to the localized default.
 const resolvedTitle = computed(() => props.title?.trim() || copy.value.title);
+// Modal cards are teleported and only exist in the DOM while open.
 const isModal = computed(() => props.mode === 'modal');
 
+// Card root gets programmatic focus on modal open and bounds the focus trap.
 const cardEl = ref<HTMLElement | null>(null);
+// Single source of truth for lifecycle, template branches and data attributes.
 const status = ref<CaptchaStatus>('idle');
+// Stays set after a verify failure so the error overlay can cover the stage.
 const challenge = ref<ChallengeData | null>(null);
+// Ticket from ALLOW or verify PASS; cleared whenever a new load starts.
 const ticket = ref<string | null>(null);
+// TTL in seconds reported by the server for the current challenge or ticket.
 const expiresIn = ref<number | null>(null);
+// Countdown for a ready challenge, updated every 250 ms; null outside `ready`.
 const secondsRemaining = ref<number | null>(null);
+// Localized error only; raw server diagnostics are never rendered.
 const errorState = ref<CaptchaErrorState | null>(null);
+// Last accepted, serialized answer; cleared on reload or failed verification.
 const answer = ref<CaptchaAnswer | null>(null);
+// True during the 900–1400 ms auto-retry pause (overlay shows a spinner).
 const autoRetryPending = ref(false);
+// Visibility flag for modal mode only.
 const modalOpen = ref(false);
+// Bumped to remount the interaction (new challenge, retry, verify failure).
 const attemptKey = ref(0);
+// Request generation; async continuations bail when their captured epoch is stale.
 const epoch = ref(0);
 
+// Mirrors the mounted state so async continuations can bail out after unmount.
 let mounted = false;
+// In-flight request controllers, aborted when superseded or torn down.
 let loadController: AbortController | null = null;
 let verifyController: AbortController | null = null;
+// Pending retry and countdown handles, cleared on reload/close/unmount.
 let autoRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let expiryInterval: ReturnType<typeof setInterval> | null = null;
+// Wall-clock deadline for the countdown; seconds are derived with ceil.
 let expiresAt = 0;
+// Monotonic origin for telemetry timestamps and duration.
 let interactionStartedAt: number | null = null;
+// Raw per-attempt samples (0..1), down-sampled/capped at submit time.
 let pointerTrack: TrackPoint[] = [];
 let clickTrack: TrackClick[] = [];
+// Focus and scroll restoration for modal mode.
 let previouslyFocused: HTMLElement | null = null;
 let previousBodyOverflow: string | null = null;
 
+/** Inline cards always render; modal cards only exist in the DOM while open. */
 const visible = computed(() => props.mode === 'inline' || modalOpen.value);
+/** Remount key: new challenge id or retry attempt resets the interaction's local state. */
 const interactionKey = computed(
   () => `${challenge.value?.challengeId ?? 'none'}:${attemptKey.value}`,
 );
+/** Interaction components receive input only when a challenge is ready. */
 const isLocked = computed(() => status.value !== 'ready');
+/** Refresh is shown while ready/success, or over a still-loaded error/blocked challenge. */
 const showRefresh = computed(
   () =>
     status.value === 'ready' ||
     status.value === 'success' ||
     (challenge.value !== null && (status.value === 'error' || status.value === 'blocked')),
 );
+/** Loaded challenge + error/blocked → overlay; otherwise the standalone error panel. */
 const showErrorOverlay = computed(
   () => challenge.value !== null && (status.value === 'error' || status.value === 'blocked'),
 );
+/** Localized countdown text (localized unit, e.g. "58s"); falls back to 0 before the first tick. */
 const secondsText = computed(() =>
   formatCopy(copy.value.seconds, { seconds: secondsRemaining.value ?? 0 }),
 );
+/** Accessible name and tooltip for the countdown pill (full localized sentence). */
 const timerLabel = computed(() =>
   formatCopy(copy.value.timerLabel, { seconds: secondsRemaining.value ?? 0 }),
 );
+/** Countdown turns amber in the last 10 seconds; neutral otherwise. */
 const expiringSoon = computed(
   () => secondsRemaining.value !== null && secondsRemaining.value <= 10,
 );
+/** Countdown turns red in the last 5 seconds (overrides the amber warning token set). */
 const countdownCritical = computed(
   () => secondsRemaining.value !== null && secondsRemaining.value <= 5,
 );
+/** Seamless ALLOW has no challenge object; verify PASS keeps it, selecting the right hint. */
 const successHint = computed(() =>
   challenge.value === null ? copy.value.allowSuccessHint : copy.value.successHint,
 );
+/**
+ * Footer line chosen by phase/interaction: the ready instruction, retry hint,
+ * protection line or idle tagline.
+ */
 const footerHint = computed(() => {
   if (status.value === 'ready' && challenge.value) {
     switch (challenge.value.interaction) {
@@ -170,6 +221,7 @@ function resetTelemetry(): void {
   clickTrack = [];
 }
 
+/** Latch the interaction start on the first real interaction, not on challenge load. */
 function ensureInteractionStart(): void {
   if (interactionStartedAt === null) interactionStartedAt = monotonicNow();
 }
@@ -184,6 +236,7 @@ function handleInteract(): void {
   ensureInteractionStart();
 }
 
+/** Clamp pointer samples to 0..1 and stamp elapsed ms since the first interaction. */
 function handlePointerSample(point: RelativePoint): void {
   ensureInteractionStart();
   pointerTrack.push({
@@ -193,6 +246,7 @@ function handlePointerSample(point: RelativePoint): void {
   });
 }
 
+/** Store clicks with a one-based attempt index; invalid `n` falls back to list length + 1. */
 function handleClickSample(sample: ClickSample): void {
   ensureInteractionStart();
   clickTrack.push({
@@ -203,6 +257,10 @@ function handleClickSample(sample: ClickSample): void {
   });
 }
 
+/**
+ * Delay the replacement challenge 900–1400 ms so the user can read the
+ * message and the server is not hammered; the overlay shows a spinner.
+ */
 function scheduleAutoRetry(): void {
   clearAutoRetry();
   autoRetryPending.value = true;
@@ -214,6 +272,7 @@ function scheduleAutoRetry(): void {
   }, delay);
 }
 
+/** Local TTL expiry mirrors KESTREL_EXPIRED: failed event, cleared answer, auto-reload. */
 function expireCurrentChallenge(): void {
   if (status.value !== 'ready' || !challenge.value) return;
   clearExpiry();
@@ -226,6 +285,7 @@ function expireCurrentChallenge(): void {
   scheduleAutoRetry();
 }
 
+/** Poll the wall-clock deadline every 250 ms (ceil seconds) and expire only while ready. */
 function startExpiry(seconds: number): void {
   clearExpiry();
   expiresAt = Date.now() + Math.max(1, seconds) * 1000;
@@ -240,6 +300,12 @@ function startExpiry(seconds: number): void {
   }, 250);
 }
 
+/**
+ * Localize any failure and route it: cancelled → ignored; transport → `error`;
+ * structured → `failed`, with blocked codes entering `blocked`. Only verify-phase
+ * mismatch/expired auto-retries. Unknown exceptions become transport `KESTREL_UNKNOWN`;
+ * the raw server message is never displayed.
+ */
 function handleRequestFailure(error: unknown, phase: 'load' | 'verify'): void {
   if (isCancelledError(error)) return;
   const requestError =
@@ -266,11 +332,18 @@ function handleRequestFailure(error: unknown, phase: 'load' | 'verify'): void {
   if (phase === 'verify' && AUTO_REFRESH_ERROR_CODES.has(code)) scheduleAutoRetry();
 }
 
+/**
+ * Load a fresh challenge: bump `epoch`, abort prior work, clear timers and reset
+ * ticket/answer/error before `loading`. After each await a stale epoch is discarded.
+ * ALLOW → success + `verified`; CHALLENGE → ready + TTL countdown + `loaded`.
+ */
 async function loadChallenge(): Promise<void> {
   if (!mounted) return;
 
   const myEpoch = epoch.value + 1;
   epoch.value = myEpoch;
+  // A reload invalidates both an in-flight challenge request and any pending
+  // verification; their late responses must not touch the new state.
   loadController?.abort();
   verifyController?.abort();
   loadController = null;
@@ -308,11 +381,15 @@ async function loadChallenge(): Promise<void> {
         signal: controller.signal,
       },
     );
+    // Discard stale responses before parsing so an old payload can never
+    // overwrite a newer challenge or fire duplicate events.
     if (myEpoch !== epoch.value) return;
     loadController = null;
 
     const response = parseChallengeResponse(raw);
     if (response.decision === 'ALLOW') {
+      // Seamless approval: no challenge is shown, and `challenge` stays null
+      // so success copy picks the allow-specific hint.
       ticket.value = response.ticket;
       expiresIn.value = response.expiresIn;
       secondsRemaining.value = null;
@@ -324,6 +401,8 @@ async function loadChallenge(): Promise<void> {
     challenge.value = response;
     expiresIn.value = response.expiresIn;
     status.value = 'ready';
+    // Telemetry starts fresh for the new attempt; bumping `attemptKey`
+    // remounts the interaction component (clearing old markers/angles).
     resetTelemetry();
     attemptKey.value += 1;
     startExpiry(response.expiresIn);
@@ -334,6 +413,8 @@ async function loadChallenge(): Promise<void> {
       prompt: response.prompt,
     });
   } catch (error) {
+    // Stale or cancelled loads are expected; only the current, non-cancelled
+    // failure is reported to the user and emitted.
     if (myEpoch !== epoch.value) return;
     if (isCancelledError(error)) return;
     loadController = null;
@@ -341,6 +422,12 @@ async function loadChallenge(): Promise<void> {
   }
 }
 
+/**
+ * Verify an answer from `ready` only: serialize it, stop the countdown, enter
+ * `verifying` and snapshot telemetry. PASS → success + `verified`; failures clear the
+ * answer, remount the interaction and use the shared failure handler. Stale/cancelled
+ * responses are ignored.
+ */
 async function onInteractionSubmit(submitted: CaptchaAnswer): Promise<void> {
   if (status.value !== 'ready' || !challenge.value) return;
 
@@ -376,6 +463,7 @@ async function onInteractionSubmit(submitted: CaptchaAnswer): Promise<void> {
       headers: props.headers,
       signal: controller.signal,
     });
+    // A refresh/retry/config change during verification makes this response stale.
     if (myEpoch !== epoch.value) return;
     verifyController = null;
 
@@ -394,6 +482,8 @@ async function onInteractionSubmit(submitted: CaptchaAnswer): Promise<void> {
     if (myEpoch !== epoch.value) return;
     if (isCancelledError(error)) return;
     verifyController = null;
+    // Re-enable the stage before handling the failure; the parent either shows
+    // an overlay (error/blocked) or schedules an auto-retry with a new challenge.
     answer.value = null;
     attemptKey.value += 1;
     handleRequestFailure(error, 'verify');
@@ -415,6 +505,7 @@ async function reset(): Promise<void> {
   await loadChallenge();
 }
 
+/** Lock body scroll for the modal, remembering the previous overflow value (idempotent). */
 function lockBodyScroll(): void {
   if (typeof document === 'undefined' || previousBodyOverflow !== null) return;
   previousBodyOverflow = document.body.style.overflow;
@@ -427,6 +518,10 @@ function unlockBodyScroll(): void {
   previousBodyOverflow = null;
 }
 
+/**
+ * Exposed (modal only): open, remember focus, lock scroll, focus the card next tick,
+ * and load from idle/error/blocked. Existing ready/verifying challenges are kept.
+ */
 function open(): void {
   if (props.mode !== 'modal' || modalOpen.value) return;
   modalOpen.value = true;
@@ -441,6 +536,10 @@ function open(): void {
   }
 }
 
+/**
+ * Exposed (modal only): ignore while verifying; close, unlock scroll, cancel retry,
+ * abort an in-flight load back to idle, emit `closed`, restore focus.
+ */
 function close(): void {
   if (props.mode !== 'modal' || !modalOpen.value || status.value === 'verifying') return;
   modalOpen.value = false;
@@ -471,6 +570,10 @@ function onBackdropClick(): void {
   if (props.mode === 'modal') close();
 }
 
+/**
+ * Escape closes an open modal unless verifying; Tab traps focus inside the card
+ * (Shift+Tab wraps backwards, empty focusables fall back to the card).
+ */
 function onRootKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (props.mode === 'modal' && modalOpen.value) {
@@ -486,6 +589,7 @@ function onRootKeydown(event: KeyboardEvent): void {
 
   const card = cardEl.value;
   if (!card) return;
+  // Only visible interactive elements participate; keep the active element even with null offsetParent.
   const focusable = Array.from(
     card.querySelectorAll<HTMLElement>(
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -508,6 +612,10 @@ function onRootKeydown(event: KeyboardEvent): void {
   }
 }
 
+/**
+ * Request-affecting prop change: abort/clear everything, reload when autoLoad
+ * (or an open modal), else drop to idle.
+ */
 function handleConfigChange(): void {
   if (!mounted) return;
   epoch.value += 1;
@@ -533,6 +641,7 @@ function handleConfigChange(): void {
   }
 }
 
+/** Public snapshot; challenge/error fields are nullable and the error object is copied. */
 function getState(): KestrelCaptchaState {
   return {
     status: status.value,
@@ -552,6 +661,7 @@ function getTicket(): string | null {
   return ticket.value;
 }
 
+// Request-affecting props (deep headers) invalidate and reload; locale changes refetch in the new language.
 watch(
   () =>
     [
@@ -570,6 +680,7 @@ watch(
   { deep: true },
 );
 
+// Switching to inline force-closes an open modal and releases its scroll lock.
 watch(
   () => props.mode,
   (mode) => {
@@ -580,11 +691,13 @@ watch(
   },
 );
 
+// autoLoad starts the first challenge; `mounted` must be true before the async load begins.
 onMounted(() => {
   mounted = true;
   if (props.autoLoad) void loadChallenge();
 });
 
+// Abort requests, clear timers, hide modal and release scroll; bumping epoch neutralizes late responses.
 onBeforeUnmount(() => {
   mounted = false;
   epoch.value += 1;
@@ -597,6 +710,7 @@ onBeforeUnmount(() => {
   unlockBodyScroll();
 });
 
+// Imperative API; names and return types mirror KestrelCaptchaExpose.
 defineExpose<KestrelCaptchaExpose>({
   refresh,
   reset,
@@ -608,6 +722,7 @@ defineExpose<KestrelCaptchaExpose>({
 </script>
 
 <template>
+  <!-- Modal cards teleport to body to escape clipping/stacking contexts; inline cards render in place. -->
   <Teleport to="body" :disabled="!isModal">
     <div
       v-if="visible"
@@ -623,6 +738,7 @@ defineExpose<KestrelCaptchaExpose>({
       @click.self="onBackdropClick"
       @keydown="onRootKeydown"
     >
+      <!-- Labelled card: role=region inline / role=dialog modal; tabindex=-1 enables programmatic focus and the focus-trap fallback. -->
       <section
         ref="cardEl"
         class="k-card"
@@ -635,12 +751,14 @@ defineExpose<KestrelCaptchaExpose>({
         :data-locale="activeLocale"
         tabindex="-1"
       >
+        <!-- Header: decorative brand mark, localized title, countdown, refresh and modal close. -->
         <header class="k-head">
           <div class="k-head__brand">
             <BrandMark :size="28" :appearance="appearance" />
             <h2 :id="titleId" class="k-title">{{ resolvedTitle }}</h2>
           </div>
           <div class="k-head__actions">
+            <!-- Neutral timer pill; turns amber at <=10s and red at <=5s via state classes. -->
             <span
               v-if="status === 'ready' && secondsRemaining !== null"
               class="k-countdown"
@@ -711,7 +829,9 @@ defineExpose<KestrelCaptchaExpose>({
           </div>
         </header>
 
+        <!-- Body renders exactly one lifecycle block at a time (loading / idle / success / stage / error panel). -->
         <div class="k-body">
+          <!-- Loading: skeleton is decorative; the visible label is a live status region. -->
           <div v-if="status === 'loading'" class="k-loading">
             <div class="k-skeleton" aria-hidden="true">
               <div class="k-skeleton__line k-skeleton__line--prompt"></div>
@@ -724,6 +844,7 @@ defineExpose<KestrelCaptchaExpose>({
             </div>
           </div>
 
+          <!-- Idle (autoLoad=false): explain the start action and reuse the brand mark. -->
           <div v-else-if="status === 'idle' && !challenge" class="k-idle">
             <div class="k-idle__mark" aria-hidden="true">
               <BrandMark :size="46" :appearance="appearance" />
@@ -734,6 +855,7 @@ defineExpose<KestrelCaptchaExpose>({
             </button>
           </div>
 
+          <!-- Success: polite live region with the green check badge, title and outcome-specific hint. -->
           <div v-else-if="status === 'success'" class="k-success" role="status" aria-live="polite">
             <div class="k-success__badge" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="30" height="30" focusable="false">
@@ -751,9 +873,11 @@ defineExpose<KestrelCaptchaExpose>({
             <p class="k-success__hint">{{ successHint }}</p>
           </div>
 
+          <!-- Challenge stage: server-localized prompt and the interaction for the current type. -->
           <div v-else-if="challenge" class="k-stage">
             <p class="k-prompt" aria-live="polite">{{ challenge.prompt.text }}</p>
 
+            <!-- One interaction component per challenge.interaction; :key remounts it on every new challenge or retry attempt. -->
             <SlideInteraction
               v-if="challenge.interaction === 'slide'"
               :key="interactionKey"
@@ -817,6 +941,7 @@ defineExpose<KestrelCaptchaExpose>({
               @submit="onInteractionSubmit"
             />
 
+            <!-- Verify-time error/blocked overlay: alert role; auto-retry swaps the retry button for a spinner. -->
             <div
               v-if="showErrorOverlay"
               class="k-overlay"
@@ -851,6 +976,7 @@ defineExpose<KestrelCaptchaExpose>({
               </button>
             </div>
 
+            <!-- Verifying overlay: polite status while /v1/verify is in flight. -->
             <div
               v-else-if="status === 'verifying'"
               class="k-overlay k-overlay--busy"
@@ -862,6 +988,7 @@ defineExpose<KestrelCaptchaExpose>({
             </div>
           </div>
 
+          <!-- Load-time error/blocked panel (no challenge loaded): alert role, localized message and retry. -->
           <div
             v-else-if="status === 'error' || status === 'blocked'"
             class="k-error-panel"
@@ -887,6 +1014,7 @@ defineExpose<KestrelCaptchaExpose>({
           </div>
         </div>
 
+        <!-- Footer: localized instruction/tagline plus the localized brand line (the card's only wordmark). -->
         <footer class="k-foot">
           <span class="k-foot__hint">{{ footerHint }}</span>
           <span class="k-foot__brand">

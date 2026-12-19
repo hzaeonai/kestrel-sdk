@@ -1,3 +1,8 @@
+/**
+ * Behavioural telemetry for `POST /v1/verify` (`track.v1`): monotonic duration,
+ * down-sampled pointer path, recent clicks and non-invasive environment signals.
+ * Nothing here reads form values, page text, storage or third-party state.
+ */
 import type {
   ClientSignals,
   Telemetry,
@@ -7,13 +12,21 @@ import type {
 } from './types';
 import { sampleTrack } from './utils';
 
+/** Maximum pointer samples kept in a verify payload (server-side cap). */
 export const MAX_TRACK_POINTS = 256;
-/** The server rejects telemetry.clicks lists longer than 32 entries. */
+/**
+ * The server rejects telemetry.clicks lists longer than 32 entries. The
+ * builder keeps the latest entries so recent interaction attempts survive.
+ */
 export const MAX_TRACK_CLICKS = 32;
 
+// Safari exposes `deviceMemory` as a non-standard navigator property.
 type NavigatorWithMemory = Navigator & { deviceMemory?: number };
 
-/** Monotonic millisecond clock for behavioural timestamps. */
+/**
+ * Monotonic millisecond clock for behavioural timestamps; `Date.now()` is the
+ * fallback only where `performance.now()` is unavailable.
+ */
 export function monotonicNow(): number {
   if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
     return performance.now();
@@ -21,6 +34,7 @@ export function monotonicNow(): number {
   return Date.now();
 }
 
+/** IANA timezone name, or `UTC` when `Intl` throws or returns an empty string. */
 function safeTimezone(): string {
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -87,7 +101,12 @@ export function collectSignals(level: TelemetryLevel = 'full'): ClientSignals {
   return signals;
 }
 
+/**
+ * Input for {@link buildTelemetry}: timestamps use the `monotonicNow()` clock
+ * (ms); a `null` start time (no interaction yet) reports duration 0.
+ */
 export interface TelemetryInput {
+  /** Monotonic start of the first interaction, or `null` if there was none. */
   startTime: number | null;
   pointer: readonly TrackPoint[];
   clicks: readonly TrackClick[];
@@ -97,7 +116,11 @@ export interface TelemetryInput {
   endTime?: number;
 }
 
-/** Build the track.v1 payload, down-sampling the pointer path to <= 256 points. */
+/**
+ * Build the `track.v1` payload: rounded, non-negative `durationMs`; pointer
+ * path evenly down-sampled to ≤256 points (endpoints kept); latest 32 clicks;
+ * samples shallow-copied so later buffer changes cannot alter the payload.
+ */
 export function buildTelemetry(input: TelemetryInput): Telemetry {
   const endTime = input.endTime ?? monotonicNow();
   const durationMs =
@@ -107,6 +130,7 @@ export function buildTelemetry(input: TelemetryInput): Telemetry {
     schema: 'track.v1',
     durationMs,
     pointer: sampleTrack(input.pointer, MAX_TRACK_POINTS).map((point) => ({ ...point })),
+    // `slice(-MAX_TRACK_CLICKS)` keeps the most recent clicks (server limit is 32).
     clicks: input.clicks.slice(-MAX_TRACK_CLICKS).map((click) => ({ ...click })),
     signals: input.signals,
     locale: input.locale,

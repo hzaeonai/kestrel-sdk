@@ -13,6 +13,11 @@ import {
   toRelativePoint,
 } from '../utils';
 
+/**
+ * Ordered multi-pick interaction: each pick adds a numbered marker and the
+ * final pick (`params.maxClicks`, default 3) submits ordered 0..10000 points.
+ * Clear removes markers but keeps `clickCount` for telemetry continuity.
+ */
 const props = withDefaults(
   defineProps<{
     challenge: ChallengeData;
@@ -25,6 +30,7 @@ const props = withDefaults(
   },
 );
 
+// Emits telemetry samples during the attempt and one ordered `submit` answer when complete.
 const emit = defineEmits<{
   (event: 'interact'): void;
   (event: 'pointer-sample', point: RelativePoint): void;
@@ -41,14 +47,18 @@ interface SequenceMarker {
 
 const copy = computed(() => getCopy(props.locale));
 const canvasEl = ref<HTMLDivElement | null>(null);
+// `pending` locks the board after the final marker; submission is synchronous.
+// Numbered markers in pick order; cleared by clearMarkers, remounted on a new attempt.
 const markers = ref<SequenceMarker[]>([]);
 const pending = ref(false);
+// Reticle state: the first arrow press reveals it; Enter/Space places a marker at it.
 const keyboardActive = ref(false);
 const keyboardCursor = ref<RelativePoint>({ x: 0.5, y: 0.5 });
 let clickCount = 0;
 let markerId = 0;
 const hintId = `kst-sequence-hint-${Math.random().toString(36).slice(2, 8)}`;
 
+// Non-finite or <1 `maxClicks` falls back to 3; valid values are floored.
 const maxClicks = computed(() => {
   const raw = Number(props.challenge.params?.maxClicks ?? 3);
   return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 3;
@@ -68,6 +78,10 @@ function emitPointer(clientX: number, clientY: number): void {
   emit('pointer-sample', toRelativePoint(clientX, clientY, rect));
 }
 
+/**
+ * Place the next marker (clamped 0..1). `clickCount` increments on every pick,
+ * including picks before a clear, keeping telemetry indices attempt-wide.
+ */
 function placePoint(relativeX: number, relativeY: number): void {
   if (locked.value) return;
   const x = clamp01(relativeX);
@@ -80,6 +94,7 @@ function placePoint(relativeX: number, relativeY: number): void {
   emit('click-sample', { x, y, n: clickCount });
 
   if (markers.value.length >= maxClicks.value) {
+    // Lock immediately: the parent switches to `verifying` on `submit`.
     pending.value = true;
     const points = markers.value.map((marker) => ({
       x: roundNormalized(marker.x),
@@ -95,6 +110,7 @@ function clearMarkers(): void {
   markers.value = [];
 }
 
+/** Pointer presses only record telemetry; selection happens on click, so drags add no markers. */
 function onPointerDown(event: PointerEvent): void {
   if (locked.value || event.button !== 0 || !event.isPrimary) return;
   emit('interact');
@@ -106,6 +122,7 @@ function onPointerMove(event: PointerEvent): void {
   emitPointer(event.clientX, event.clientY);
 }
 
+/** Map viewport pixels to canvas-relative 0..1 before placing a marker. */
 function onClick(event: MouseEvent): void {
   if (locked.value) return;
   const rect = canvasEl.value?.getBoundingClientRect();
@@ -115,6 +132,7 @@ function onClick(event: MouseEvent): void {
   placePoint(point.x, point.y);
 }
 
+/** Arrows move the target by 0.02 (0.05 with Shift) within 0..1; Enter/Space places a marker. */
 function onKeyDown(event: KeyboardEvent): void {
   if (locked.value) return;
   const step = event.shiftKey ? 0.05 : 0.02;
@@ -156,6 +174,7 @@ function onKeyDown(event: KeyboardEvent): void {
 
 <template>
   <div class="k-sequence">
+    <!-- Focusable image target; the keyboard-only reticle and markers are decorative. -->
     <div
       ref="canvasEl"
       class="k-canvas k-canvas--click k-canvas--sequence"
@@ -184,6 +203,7 @@ function onKeyDown(event: KeyboardEvent): void {
         :style="{ left: `${keyboardCursor.x * 100}%`, top: `${keyboardCursor.y * 100}%` }"
         aria-hidden="true"
       ></span>
+      <!-- Numbered markers are decorative; the progress live region announces the count. -->
       <span
         v-for="marker in markers"
         :key="marker.id"
@@ -206,6 +226,7 @@ function onKeyDown(event: KeyboardEvent): void {
         {{ copy.clear }}
       </button>
     </div>
+    <!-- Screen-reader hint describing arrow-key targeting and Enter/Space confirmation. -->
     <span :id="hintId" class="k-sr-only">{{ copy.keyboardHint }}</span>
   </div>
 </template>

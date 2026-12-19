@@ -1,5 +1,6 @@
 import type { NormalizedPoint, RelativePoint } from './types';
 
+/** Geometry needed to map client coordinates; plain objects are accepted in tests. */
 export interface RectLike {
   left: number;
   top: number;
@@ -54,7 +55,7 @@ export function toRelativePoint(
   return { x, y };
 }
 
-/** Slide progress in [0,1] → answer.x in [0,10000]. */
+/** Slide progress in [0,1] → answer.x in [0,10000]; shared by drags and keyboard steps. */
 export function slideProgressToNormalized(progress: number): number {
   return roundNormalized(progress);
 }

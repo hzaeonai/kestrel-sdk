@@ -10,6 +10,12 @@ import {
   toRelativePoint,
 } from '../utils';
 
+/**
+ * Rotate-to-align interaction for `ROTATE` challenges. `angle` accumulates
+ * clockwise degrees around the canvas centre using shortest-angle deltas across
+ * the ±180° seam. Release submits `0..359` integer degrees only after moving at
+ * least 2°; arrows/Home/Enter/Space mirror the `role="slider"` keyboard model.
+ */
 const props = withDefaults(
   defineProps<{
     challenge: ChallengeData;
@@ -38,12 +44,14 @@ interface RotateDrag {
 
 /** A click (or a micro-jitter) must not submit; 2 degrees is a deliberate turn. */
 const MIN_SUBMIT_DEGREES = 2;
+/** Keyboard step: 2° per arrow press, 10° with Shift. */
 const KEYBOARD_STEP_DEGREES = 2;
 const KEYBOARD_SHIFT_STEP_DEGREES = 10;
 const DEFAULT_DIAMETER = 160;
 
 const copy = computed(() => getCopy(props.locale));
 const canvasEl = ref<HTMLDivElement | null>(null);
+// `angle` stays in [0, 360); `submitted` prevents a second answer after the first turn.
 const angle = ref(0);
 const dragging = ref(false);
 const submitted = ref(false);
@@ -52,6 +60,7 @@ const hintId = `kst-rotate-hint-${Math.random().toString(36).slice(2, 8)}`;
 
 const canvas = computed(() => props.challenge.canvas);
 const aspectRatio = computed(() => `${canvas.value.width} / ${canvas.value.height}`);
+// Guard against absent/invalid params so percentage sizing never becomes NaN.
 const diameter = computed(() => {
   const raw = Number(props.challenge.params?.diameter ?? DEFAULT_DIAMETER);
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_DIAMETER;
@@ -111,6 +120,10 @@ function applyPointer(clientX: number, clientY: number): number {
   return delta;
 }
 
+/**
+ * Begin a rotation drag (primary pointer only) and focus the canvas so keyboard
+ * control continues; capture is best-effort for older embedded webviews.
+ */
 function onPointerDown(event: PointerEvent): void {
   if (isLocked.value || event.button !== 0 || !event.isPrimary) return;
   const rect = canvasRect();
@@ -149,6 +162,10 @@ function releaseCapture(pointerId: number): void {
   }
 }
 
+/**
+ * Finish the drag: submit only after >= 2° of movement; smaller turns keep the
+ * angle and stay unlocked for another attempt.
+ */
 function onPointerUp(event: PointerEvent): void {
   if (!drag || drag.pointerId !== event.pointerId) return;
   emitPointer(event.clientX, event.clientY);
@@ -166,6 +183,10 @@ function onPointerUp(event: PointerEvent): void {
   emit('submit', { kind: 'rotate', angle: rotateAnswerAngle(angle.value) });
 }
 
+/**
+ * Abandon the drag (pointercancel, lost capture, parent lock) without changing
+ * the accumulated angle.
+ */
 function cancelDrag(): void {
   drag = null;
   dragging.value = false;
@@ -191,6 +212,7 @@ function turnBy(degrees: number): void {
   emit('interact');
 }
 
+/** ArrowLeft/Right ±2° (±10° with Shift), Home resets, Enter/Space submits. */
 function onKeyDown(event: KeyboardEvent): void {
   if (isLocked.value) return;
   const step = event.shiftKey ? KEYBOARD_SHIFT_STEP_DEGREES : KEYBOARD_STEP_DEGREES;
@@ -219,6 +241,7 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 }
 
+// If the parent locks the widget mid-drag, abandon the gesture.
 watch(
   () => props.disabled,
   (disabled) => {
@@ -239,6 +262,7 @@ watch(
 
 <template>
   <div class="k-rotate" :class="{ 'is-dragging': dragging }">
+    <!-- Focusable slider surface: drag rotates the disc; arrow keys work after pointer focus. -->
     <div
       ref="canvasEl"
       class="k-canvas k-canvas--rotate"
@@ -267,6 +291,7 @@ watch(
         draggable="false"
         aria-hidden="true"
       />
+      <!-- Inner disc artwork rotates; the dashed ring below marks the alignment target. -->
       <img
         v-if="challenge.images.inner"
         class="inner"
@@ -278,6 +303,7 @@ watch(
       />
       <span class="k-rotate__ring" :style="ringStyle" aria-hidden="true"></span>
     </div>
+    <!-- Visual mirror of aria-valuetext; hidden from AT so the angle is not announced twice. -->
     <div class="k-rotate-bar" aria-hidden="true">
       <span class="k-rotate-readout">
         <svg viewBox="0 0 24 24" width="14" height="14" focusable="false">
@@ -293,6 +319,7 @@ watch(
         <span>{{ readoutText }}</span>
       </span>
     </div>
+    <!-- Screen-reader keyboard hint referenced by aria-describedby. -->
     <span :id="hintId" class="k-sr-only">{{ copy.keyboardHint }}</span>
   </div>
 </template>

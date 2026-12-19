@@ -1,3 +1,9 @@
+/**
+ * Runtime guard rails for the Kestrel `1.0` protocol. Server payloads are
+ * untrusted: parsers validate required fields, drop unknown params, apply
+ * documented defaults and throw transport-level `KESTREL_BAD_RESPONSE` when
+ * malformed. Answer helpers validate and detach data before `/v1/verify`.
+ */
 import { KestrelRequestError } from './errors';
 import {
   API_VERSION,
@@ -15,6 +21,7 @@ import {
   type VerifySuccessResponse,
 } from './types';
 
+/** Every challenge family supported by this SDK version, in declaration order. */
 export const CHALLENGE_TYPES: readonly ChallengeType[] = [
   'SLIDER',
   'ICON_PICK',
@@ -23,6 +30,7 @@ export const CHALLENGE_TYPES: readonly ChallengeType[] = [
   'ICON_PAIR',
   'SHAPE_COUNT',
 ];
+/** Every interaction kind supported by this SDK version, in declaration order. */
 export const INTERACTION_KINDS: readonly InteractionKind[] = [
   'slide',
   'click',
@@ -31,6 +39,7 @@ export const INTERACTION_KINDS: readonly InteractionKind[] = [
   'pair-click',
   'number',
 ];
+/** Every answer discriminant accepted by `/v1/verify`. */
 export const ANSWER_KINDS: readonly AnswerKind[] = [
   'slide',
   'click',
@@ -46,12 +55,18 @@ const INTERACTION_TYPE: Partial<Record<InteractionKind, ChallengeType>> = {
   number: 'SHAPE_COUNT',
 };
 
+/** New families restricted to one interaction; legacy types may share click variants. */
 const STRICT_CHALLENGE_TYPES: readonly ChallengeType[] = ['ROTATE', 'ICON_PAIR', 'SHAPE_COUNT'];
 
+/** Minimum logical inner-disc diameter for ROTATE challenges (canvas units). */
 export const MIN_ROTATE_DIAMETER = 80;
+/** Maximum logical inner-disc diameter for ROTATE challenges (canvas units). */
 export const MAX_ROTATE_DIAMETER = 280;
+/** Keypad upper bound used when SHAPE_COUNT omits `params.maxValue`. */
 export const DEFAULT_MAX_VALUE = 8;
+/** Lowest accepted SHAPE_COUNT keypad bound. */
 export const MIN_MAX_VALUE = 1;
+/** Highest accepted SHAPE_COUNT keypad bound. */
 export const MAX_MAX_VALUE = 10;
 
 /** Rejections that need an explicit user action and must not auto-loop. */
@@ -67,6 +82,7 @@ export const AUTO_REFRESH_ERROR_CODES: ReadonlySet<string> = new Set([
   'KESTREL_EXPIRED',
 ]);
 
+/** Transport failures emitted as `error`; `KESTREL_ABORTED` is ignored as a cancellation. */
 export const TRANSPORT_ERROR_CODES: ReadonlySet<string> = new Set([
   'KESTREL_NETWORK_ERROR',
   'KESTREL_TIMEOUT',
@@ -74,22 +90,27 @@ export const TRANSPORT_ERROR_CODES: ReadonlySet<string> = new Set([
   'KESTREL_ABORTED',
 ]);
 
+/** Type guard for plain JSON objects (arrays and `null` are rejected). */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Type guard for a supported `ChallengeType` string. */
 export function isChallengeType(value: unknown): value is ChallengeType {
   return typeof value === 'string' && (CHALLENGE_TYPES as readonly string[]).includes(value);
 }
 
+/** Type guard for a supported `InteractionKind` string. */
 export function isInteractionKind(value: unknown): value is InteractionKind {
   return typeof value === 'string' && (INTERACTION_KINDS as readonly string[]).includes(value);
 }
 
+/** Type guard for a supported answer `kind` discriminant. */
 export function isAnswerKind(value: unknown): value is AnswerKind {
   return typeof value === 'string' && (ANSWER_KINDS as readonly string[]).includes(value);
 }
 
+/** Malformed payloads are always transport errors, so the UI emits `error`. */
 function badResponse(detail: string): KestrelRequestError {
   return new KestrelRequestError('KESTREL_BAD_RESPONSE', detail, { transport: true });
 }
@@ -102,11 +123,13 @@ function finiteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+/** Positive finite number, or `fallback` when missing/invalid (used for `expiresIn`). */
 function positiveNumber(value: unknown, fallback: number): number {
   const number = finiteNumber(value);
   return number !== undefined && number > 0 ? number : fallback;
 }
 
+/** `text` is required (rendered verbatim); `key` falls back to `prompt`. */
 function parsePrompt(value: unknown): ChallengePrompt {
   if (!isRecord(value)) throw badResponse('Challenge prompt is missing.');
   const text = nonEmptyString(value.text);
@@ -129,6 +152,7 @@ function parseCanvas(value: unknown): ChallengeCanvas {
   return { width, height };
 }
 
+/** `background` is mandatory; `piece`/`inner` are kept only when non-blank. */
 function parseImages(value: unknown): ChallengeImages {
   if (!isRecord(value)) throw badResponse('Challenge images are missing.');
   const background = nonEmptyString(value.background);
@@ -141,6 +165,10 @@ function parseImages(value: unknown): ChallengeImages {
   return images;
 }
 
+/**
+ * Whitelist known params (unknown keys dropped), clamp `maxValue` to 1..10 and
+ * floor integer counts. Type-dependent range checks happen in `parseChallengeResponse`.
+ */
 function parseParams(value: unknown): ChallengeParams | undefined {
   if (!isRecord(value)) return undefined;
   const params: ChallengeParams = {};
@@ -155,6 +183,7 @@ function parseParams(value: unknown): ChallengeParams | undefined {
   const diameter = finiteNumber(value.diameter);
   if (diameter !== undefined) params.diameter = diameter;
   const maxValue = finiteNumber(value.maxValue);
+  // Values below 1 are treated as absent and replaced by the default later.
   if (maxValue !== undefined && maxValue >= MIN_MAX_VALUE) {
     params.maxValue = Math.min(MAX_MAX_VALUE, Math.floor(maxValue));
   }
@@ -162,13 +191,17 @@ function parseParams(value: unknown): ChallengeParams | undefined {
 }
 
 /**
- * Validate a `POST /v1/challenge` response and return a clean, typed object.
- * Malformed payloads become a transport-level KESTREL_BAD_RESPONSE error.
+ * Validate a `POST /v1/challenge` response. ALLOW requires a ticket
+ * (`expiresIn` defaults to 120s); CHALLENGE validates id, type/interaction
+ * pair, prompt, canvas, images and interaction params (`expiresIn` defaults
+ * to 60s). Returns only known fields; malformed input throws
+ * `KESTREL_BAD_RESPONSE` (transport).
  */
 export function parseChallengeResponse(payload: unknown): ChallengeResponse {
   if (!isRecord(payload)) throw badResponse('Challenge response is not an object.');
 
   if (payload.decision === 'ALLOW') {
+    // Seamless approval: no canvas or interaction is returned, just a ticket.
     const ticket = nonEmptyString(payload.ticket);
     if (!ticket) throw badResponse('ALLOW response is missing a ticket.');
     return {
@@ -213,6 +246,8 @@ export function parseChallengeResponse(payload: unknown): ChallengeResponse {
     const pieceWidth = params?.pieceWidth;
     const pieceHeight = params?.pieceHeight;
     const maxSlide = params?.maxSlide;
+    // Geometry must fit the logical canvas: a piece wider than the canvas or
+    // a non-positive travel range would make the slider unsolvable.
     if (
       pieceTop === undefined ||
       pieceWidth === undefined ||
@@ -234,6 +269,8 @@ export function parseChallengeResponse(payload: unknown): ChallengeResponse {
       throw badResponse('Rotation challenge images are missing.');
     }
     const diameter = params?.diameter;
+    // The disc diameter is in logical canvas units; 80..280 keeps the ring
+    // visible and proportional on every supported canvas size.
     if (
       diameter === undefined ||
       !Number.isFinite(diameter) ||
@@ -248,6 +285,7 @@ export function parseChallengeResponse(payload: unknown): ChallengeResponse {
     throw badResponse('Pair challenge background image is missing.');
   }
 
+  // The number-pad component only needs the background illustration.
   if (interaction === 'number' && !images.background) {
     throw badResponse('Number challenge background image is missing.');
   }
@@ -272,6 +310,8 @@ export function parseChallengeResponse(payload: unknown): ChallengeResponse {
     images,
     expiresIn: positiveNumber(payload.expiresIn, 60),
   };
+  // Optional metadata is copied only when it is a non-empty string, so
+  // consumers never see `undefined` or whitespace-only values.
   const protocolVersion = nonEmptyString(payload.protocolVersion);
   if (protocolVersion) challenge.protocolVersion = protocolVersion;
   const theme = nonEmptyString(payload.theme);
@@ -280,7 +320,7 @@ export function parseChallengeResponse(payload: unknown): ChallengeResponse {
   return challenge;
 }
 
-/** Validate a `POST /v1/verify` success response. */
+/** Accept only `result: 'PASS'` with a ticket (`expiresIn` defaults to 120s). */
 export function parseVerifyResponse(payload: unknown): VerifySuccessResponse {
   if (!isRecord(payload) || payload.result !== 'PASS') {
     throw badResponse('Verification response is invalid.');
@@ -295,7 +335,7 @@ export function parseVerifyResponse(payload: unknown): VerifySuccessResponse {
   };
 }
 
-/** Return true for errors that should be ignored because they were cancelled. */
+/** `KESTREL_ABORTED` from a superseded request/unmount; must not change state or emit. */
 export function isCancelledError(error: unknown): boolean {
   return error instanceof KestrelRequestError && error.code === 'KESTREL_ABORTED';
 }
@@ -309,9 +349,10 @@ function validNormalizedPoint(value: unknown): value is NormalizedPoint {
 }
 
 /**
- * Runtime guard for the answer shapes this SDK submits. Coordinates are the
- * 0..10000 normalised integers used by click / sequence-click answers; pair
- * answers reuse the click shape with exactly two points.
+ * Runtime guard for submitted answers (coordinates are 0..10000 integers):
+ * `slide.x` 0..10000; `click` 1–2 points; `sequence-click` 1–8 points;
+ * `rotate.angle` integer 0..359; `number.value` integer 1..10. The component
+ * further restricts the number by the challenge's `params.maxValue`.
  */
 export function isCaptchaAnswer(value: unknown): value is CaptchaAnswer {
   if (!isRecord(value) || !isAnswerKind(value.kind)) return false;
@@ -351,9 +392,8 @@ export function isCaptchaAnswer(value: unknown): value is CaptchaAnswer {
 }
 
 /**
- * Validate and return a detached plain object suitable for JSON serialisation.
- * Throws KESTREL_BAD_REQUEST for an invalid answer, which indicates a caller
- * bug rather than a server problem.
+ * Validate and return a detached JSON-ready object (no shared arrays/points).
+ * Invalid input throws `KESTREL_BAD_REQUEST` (`transport: false`) for a caller bug.
  */
 export function serializeAnswer(answer: CaptchaAnswer): CaptchaAnswer {
   if (!isCaptchaAnswer(answer)) {

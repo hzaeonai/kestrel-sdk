@@ -13,6 +13,11 @@ import {
   toRelativePoint,
 } from '../utils';
 
+/**
+ * Single-pick interaction for `ICON_PICK` / `SOLID_PICK`: map pointer or keyboard
+ * input to canvas-relative 0..1, then submit one point as 0..10000 integers after a
+ * short paint delay. All network work stays in the parent card.
+ */
 const props = withDefaults(
   defineProps<{
     challenge: ChallengeData;
@@ -25,6 +30,7 @@ const props = withDefaults(
   },
 );
 
+// Emits telemetry samples and one single-point `click` answer via `submit`.
 const emit = defineEmits<{
   (event: 'interact'): void;
   (event: 'pointer-sample', point: RelativePoint): void;
@@ -40,12 +46,15 @@ interface Marker {
 
 const copy = computed(() => getCopy(props.locale));
 const canvasEl = ref<HTMLDivElement | null>(null);
+// A single pick replaces the previous marker; `pending` locks input during the 180 ms submit delay.
 const markers = ref<Marker[]>([]);
 const pending = ref(false);
+// The keyboard reticle only appears after the first arrow press.
 const keyboardActive = ref(false);
 const keyboardCursor = ref<RelativePoint>({ x: 0.5, y: 0.5 });
 let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 let markerId = 0;
+// Unique id so multiple cards on one page each have their own aria-describedby target.
 const hintId = `kst-click-hint-${Math.random().toString(36).slice(2, 8)}`;
 
 const aspectRatio = computed(() => `${props.challenge.canvas.width} / ${props.challenge.canvas.height}`);
@@ -58,6 +67,11 @@ function emitPointer(clientX: number, clientY: number): void {
   emit('pointer-sample', toRelativePoint(clientX, clientY, rect));
 }
 
+/**
+ * Record one pick at a relative position and schedule submission. The marker
+ * uses clamped 0..1 coordinates; the outgoing point is rounded to 0..10000.
+ * The 180 ms delay lets the marker paint before the parent shows its overlay.
+ */
 function placePoint(relativeX: number, relativeY: number): void {
   if (locked.value) return;
   const x = clamp01(relativeX);
@@ -69,6 +83,7 @@ function placePoint(relativeX: number, relativeY: number): void {
   emit('click-sample', { x, y, n: 1 });
 
   const point = { x: roundNormalized(x), y: roundNormalized(y) };
+  // 180 ms lets the marker paint before the parent's verifying overlay covers it.
   pendingTimer = setTimeout(() => {
     pendingTimer = null;
     emit('submit', { kind: 'click', points: [point] });
@@ -86,6 +101,7 @@ function onPointerMove(event: PointerEvent): void {
   emitPointer(event.clientX, event.clientY);
 }
 
+/** Map the click from viewport pixels to canvas-relative coordinates. */
 function onClick(event: MouseEvent): void {
   if (locked.value) return;
   const rect = canvasEl.value?.getBoundingClientRect();
@@ -95,6 +111,10 @@ function onClick(event: MouseEvent): void {
   placePoint(point.x, point.y);
 }
 
+/**
+ * Arrow keys move the target by 0.02 (0.05 with Shift) within 0..1 and start
+ * telemetry; Enter/Space confirms; other keys stay with the browser.
+ */
 function onKeyDown(event: KeyboardEvent): void {
   if (locked.value) return;
   const step = event.shiftKey ? 0.05 : 0.02;
@@ -124,6 +144,7 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   if (handled) {
+    // Movement starts duration telemetry; submit already starts it inside `placePoint`.
     if (event.key !== 'Enter' && event.key !== ' ') {
       keyboardActive.value = true;
       emit('interact');
@@ -132,6 +153,7 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 }
 
+// A parent lock during the 180 ms delay cancels the timer and clears the marker.
 watch(
   () => props.disabled,
   (disabled) => {
@@ -151,6 +173,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="k-click">
+    <!-- Focusable image target described by the keyboard hint; pointer + keyboard share canvasEl coordinates. -->
     <div
       ref="canvasEl"
       class="k-canvas k-canvas--click"
@@ -179,6 +202,7 @@ onBeforeUnmount(() => {
         :style="{ left: `${keyboardCursor.x * 100}%`, top: `${keyboardCursor.y * 100}%` }"
         aria-hidden="true"
       ></span>
+      <!-- Decorative ripple marker at the committed pointer position. -->
       <span
         v-if="clickMarker"
         :key="clickMarker.id"
@@ -190,6 +214,7 @@ onBeforeUnmount(() => {
         <span class="k-marker__dot"></span>
       </span>
     </div>
+    <!-- Screen-reader instructions: arrow keys move the target, Enter/Space confirms. -->
     <span :id="hintId" class="k-sr-only">{{ copy.keyboardHint }}</span>
   </div>
 </template>

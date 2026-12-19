@@ -4,6 +4,11 @@ import { formatCopy, getCopy } from '../i18n';
 import type { ChallengeData, ClickAnswer, ClickSample, RelativePoint } from '../types';
 import { clamp01, roundNormalized, toRelativePoint } from '../utils';
 
+/**
+ * Pair-pick interaction for `ICON_PAIR`: collect two picks as numbered markers,
+ * then submit a two-point `click` answer in pick order (0..10000 integers) after
+ * a short paint beat. Clear resets markers but never the telemetry click index.
+ */
 const props = withDefaults(
   defineProps<{
     challenge: ChallengeData;
@@ -16,6 +21,7 @@ const props = withDefaults(
   },
 );
 
+// Emits telemetry samples during the picks and one two-point `click` answer via `submit`.
 const emit = defineEmits<{
   (event: 'interact'): void;
   (event: 'pointer-sample', point: RelativePoint): void;
@@ -37,8 +43,11 @@ const SUBMIT_DELAY_MS = 160;
 
 const copy = computed(() => getCopy(props.locale));
 const canvasEl = ref<HTMLDivElement | null>(null);
+// `pending` stays true during the 160 ms submit timer and locks picks/clearing.
+// Numbered markers in pick order; cleared by clear or a fresh attempt.
 const markers = ref<PairMarker[]>([]);
 const pending = ref(false);
+// Reticle state: the first arrow press reveals it; Enter/Space records a pick at it.
 const keyboardActive = ref(false);
 const keyboardCursor = ref<RelativePoint>({ x: 0.5, y: 0.5 });
 let pendingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -48,12 +57,14 @@ const hintId = `kst-pair-hint-${Math.random().toString(36).slice(2, 8)}`;
 
 const aspectRatio = computed(() => `${props.challenge.canvas.width} / ${props.challenge.canvas.height}`);
 const locked = computed(() => props.disabled || pending.value);
+/** Localized progress pill built from `pairProgress` with selected/total counts. */
 const progressText = computed(() =>
   formatCopy(copy.value.pairProgress, {
     selected: markers.value.length,
     total: PAIR_POINTS,
   }),
 );
+/** Screen-reader description combines the prompt label with the keyboard model. */
 const screenReaderHint = computed(() => `${copy.value.pairLabel} ${copy.value.keyboardHint}`);
 
 function emitPointer(clientX: number, clientY: number): void {
@@ -62,6 +73,10 @@ function emitPointer(clientX: number, clientY: number): void {
   emit('pointer-sample', toRelativePoint(clientX, clientY, rect));
 }
 
+/**
+ * Record one of the two picks (clamped 0..1, answer rounded to 0..10000). The
+ * second pick snapshots both points and starts the 160 ms submit timer.
+ */
 function placePoint(relativeX: number, relativeY: number): void {
   if (locked.value || markers.value.length >= PAIR_POINTS) return;
   const x = clamp01(relativeX);
@@ -103,6 +118,7 @@ function onPointerMove(event: PointerEvent): void {
   emitPointer(event.clientX, event.clientY);
 }
 
+/** Map viewport pixels to canvas-relative 0..1 before placing a pick. */
 function onClick(event: MouseEvent): void {
   if (locked.value) return;
   const rect = canvasEl.value?.getBoundingClientRect();
@@ -112,6 +128,7 @@ function onClick(event: MouseEvent): void {
   placePoint(point.x, point.y);
 }
 
+/** Arrows move the target by 0.02 (0.05 with Shift) within 0..1; Enter/Space records a pick. */
 function onKeyDown(event: KeyboardEvent): void {
   if (locked.value) return;
   const step = event.shiftKey ? 0.05 : 0.02;
@@ -149,6 +166,7 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 }
 
+// A parent lock during the submit delay cancels the timer and clears both markers.
 watch(
   () => props.disabled,
   (disabled) => {
@@ -171,6 +189,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="k-pair">
+    <!-- Focusable image target; markers, reticle and ripple effects are decorative. -->
     <div
       ref="canvasEl"
       class="k-canvas k-canvas--pair"
@@ -221,6 +240,7 @@ onBeforeUnmount(() => {
         {{ copy.clear }}
       </button>
     </div>
+    <!-- Screen-reader instructions: pick two identical shapes, arrows move, Enter/Space confirms. -->
     <span :id="hintId" class="k-sr-only">{{ screenReaderHint }}</span>
   </div>
 </template>

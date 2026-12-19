@@ -8,7 +8,14 @@
  */
 export type SupportedLocale = 'zh-CN' | 'en-US';
 
+/**
+ * Complete copy table for one locale. Every visible string, button label,
+ * status, readout and accessible label is read from here — components contain
+ * no literal user-facing text. Both locale objects must define the same keys
+ * and the same `{placeholder}` tokens; tests enforce the parity.
+ */
 export interface CaptchaCopy {
+  /** Card heading; used when the host does not pass a non-empty `title` prop. */
   title: string;
   start: string;
   startHint: string;
@@ -19,21 +26,37 @@ export interface CaptchaCopy {
   retry: string;
   clear: string;
   successTitle: string;
+  /** Success description after an explicit verification pass. */
   successHint: string;
+  /** Success description after a seamless `ALLOW` (no challenge was shown). */
   allowSuccessHint: string;
+  /** Accessible name of the slide handle (`role="slider"`). */
   slideLabel: string;
+  /** Footer instruction shown while a slider challenge is ready. */
   slideHint: string;
+  /** Footer instruction shown while a single/sequence click canvas is ready. */
   clickHint: string;
+  /** Footer instruction shown while an ordered click challenge is ready. */
   sequenceHint: string;
+  /** Progress pill; placeholders `{selected}` and `{total}` are counts. */
   sequenceProgress: string;
+  /** Accessible name of the rotate canvas (`role="slider"`). */
   rotateLabel: string;
+  /** Footer/keyboard instruction shown while a rotate challenge is ready. */
   rotateHint: string;
+  /** Live readout and `aria-valuetext`; `{angle}` is clockwise degrees 0..359. */
   rotateAngle: string;
+  /** Accessible name of the pair canvas. */
   pairLabel: string;
+  /** Footer instruction shown while a pair challenge is ready. */
   pairHint: string;
+  /** Progress pill; placeholders `{selected}` and `{total}` (always 2 for pairs). */
   pairProgress: string;
+  /** Accessible name of the keypad group and footer fallback text. */
   numberLabel: string;
+  /** Footer instruction shown while a number challenge is ready. */
   numberHint: string;
+  /** Accessible name of each number key; `{value}` is the key's number. */
   numberKeyLabel: string;
   /** Visible countdown text, e.g. `58 秒` / `58s`. */
   seconds: string;
@@ -43,6 +66,7 @@ export interface CaptchaCopy {
   protectedBy: string;
   /** Footer brand line; the only place the localised wordmark appears. */
   brand: string;
+  /** Screen-reader-only keyboard instructions referenced via `aria-describedby`. */
   keyboardHint: string;
   imageLabelFallback: string;
   errorTitle: string;
@@ -51,6 +75,7 @@ export interface CaptchaCopy {
   progressLabel: string;
 }
 
+/** Chinese dictionary; the default lookups and the source of truth for key parity. */
 const ZH: CaptchaCopy = {
   title: '安全验证',
   start: '开始验证',
@@ -91,6 +116,7 @@ const ZH: CaptchaCopy = {
   progressLabel: '验证进度',
 };
 
+/** English dictionary; must mirror every key and placeholder in `ZH`. */
 const EN: CaptchaCopy = {
   title: 'Security check',
   start: 'Start verification',
@@ -131,6 +157,10 @@ const EN: CaptchaCopy = {
   progressLabel: 'Verification progress',
 };
 
+/**
+ * Protocol `KESTREL_*` codes plus `HTTP_<status>` fallbacks → localized copy.
+ * Unknown codes use `KESTREL_UNKNOWN`; arbitrary server text is never rendered.
+ */
 const ZH_ERRORS: Record<string, string> = {
   KESTREL_MISMATCH: '答案不匹配，请再试一次。',
   KESTREL_EXPIRED: '验证已过期，请重新作答。',
@@ -150,6 +180,7 @@ const ZH_ERRORS: Record<string, string> = {
   HTTP_500: '验证服务暂时不可用，请稍后重试。',
 };
 
+/** English counterpart of `ZH_ERRORS`; key sets must stay identical. */
 const EN_ERRORS: Record<string, string> = {
   KESTREL_MISMATCH: "That wasn't quite right. Please try again.",
   KESTREL_EXPIRED: 'This challenge has expired. Please try again.',
@@ -169,6 +200,7 @@ const EN_ERRORS: Record<string, string> = {
   HTTP_500: 'The verification service is temporarily unavailable. Please try again later.',
 };
 
+/** Locale used when the prop is missing, empty or not an English tag. */
 export const DEFAULT_LOCALE: SupportedLocale = 'zh-CN';
 
 /**
@@ -211,6 +243,7 @@ export const CAPTCHA_COPY: Readonly<Record<SupportedLocale, Readonly<CaptchaCopy
  * `serverMessage` is accepted for backwards compatibility but is deliberately
  * never rendered: server diagnostics are not guaranteed to match the active
  * locale, and a Chinese screen must never show English text.
+ *
  */
 export function getErrorMessage(code: string, locale?: string, serverMessage?: string): string {
   void serverMessage;

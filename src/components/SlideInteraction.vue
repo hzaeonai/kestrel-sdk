@@ -13,6 +13,11 @@ import {
   toRelativePoint,
 } from '../utils';
 
+/**
+ * Slider puzzle interaction for `SLIDER` challenges: `progress` (0..1) drives
+ * both the piece offset and the 0..10000 answer. Pointer drags use capture and
+ * snap back below 0.02; keyboard arrows/Home/End adjust and Enter/Space submits.
+ */
 const props = withDefaults(
   defineProps<{
     challenge: ChallengeData;
@@ -41,6 +46,7 @@ interface DragState {
 const copy = computed(() => getCopy(props.locale));
 const canvasEl = ref<HTMLDivElement | null>(null);
 const handleEl = ref<HTMLDivElement | null>(null);
+// `submitted` stops a second pointerup/key from sending a duplicate answer.
 const progress = ref(0);
 const dragging = ref(false);
 const submitted = ref(false);
@@ -65,6 +71,7 @@ const effectiveMaxSlide = computed(() =>
 
 const aspectRatio = computed(() => `${canvas.value.width} / ${canvas.value.height}`);
 
+/** Piece position as percentages of the logical canvas (scales with responsive width). */
 const pieceStyle = computed(() => {
   const width = Math.max(1, canvas.value.width);
   const height = Math.max(1, canvas.value.height);
@@ -78,8 +85,11 @@ const pieceStyle = computed(() => {
   };
 });
 
+// CSS insets the railwrap by half a handle width (24px), so handle centres run
+// edge to edge while `left` remains a pure 0..100% of that wrapper.
 const fillStyle = computed(() => ({ width: `${progress.value * 100}%` }));
 const handleStyle = computed(() => ({ left: `${progress.value * 100}%` }));
+/** `aria-valuenow` in the answer's 0..10000 integer scale. */
 const normalizedValue = computed(() => roundNormalized(progress.value));
 const isLocked = computed(() => props.disabled || submitted.value);
 
@@ -94,6 +104,11 @@ function updateProgressFromClientX(clientX: number): void {
   progress.value = clamp01(drag.startProgress + (clientX - drag.startX) / drag.travel);
 }
 
+/**
+ * Begin a drag for the primary pointer only. Travel is measured from the actual
+ * handle width so the handle centre stays under the pointer; a non-positive
+ * travel (unlaid-out container) is ignored.
+ */
 function onPointerDown(event: PointerEvent): void {
   if (isLocked.value || event.button !== 0 || !event.isPrimary) return;
   const rect = canvasEl.value?.getBoundingClientRect();
@@ -132,6 +147,10 @@ function onPointerMove(event: PointerEvent): void {
   event.preventDefault();
 }
 
+/**
+ * Finish a drag: release below 0.02 is a nudge (snap back, no submit);
+ * otherwise lock locally and emit the 0..10000 integer answer.
+ */
 function onPointerUp(event: PointerEvent): void {
   if (!drag || drag.pointerId !== event.pointerId) return;
   updateProgressFromClientX(event.clientX);
@@ -152,6 +171,10 @@ function onPointerUp(event: PointerEvent): void {
   emit('submit', { kind: 'slide', x: slideProgressToNormalized(progress.value) });
 }
 
+/**
+ * Abort a drag (pointercancel, lost capture, parent lock): reset to zero before
+ * submission, keep the answered position after submission.
+ */
 function cancelDrag(): void {
   drag = null;
   dragging.value = false;
@@ -173,6 +196,7 @@ function submitFromKeyboard(): void {
   emit('submit', { kind: 'slide', x: slideProgressToNormalized(progress.value) });
 }
 
+/** ArrowLeft/Right ±0.01 (±0.02 with Shift), Home/End, Enter/Space submits. */
 function onKeyDown(event: KeyboardEvent): void {
   if (isLocked.value) return;
   const step = event.shiftKey ? 0.02 : 0.01;
@@ -208,6 +232,7 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 }
 
+// If the parent locks the widget mid-drag, cancel the gesture and snap back.
 watch(
   () => props.disabled,
   (disabled) => {
@@ -218,6 +243,7 @@ watch(
 
 <template>
   <div class="k-slide" :class="{ 'is-dragging': dragging }">
+    <!-- Puzzle canvas: decorative piece and background are both described by the prompt. -->
     <div
       ref="canvasEl"
       class="k-canvas k-canvas--slide"
@@ -248,6 +274,7 @@ watch(
         <div class="k-slider-rail" aria-hidden="true">
           <div class="k-slider-fill" :style="fillStyle"></div>
         </div>
+        <!-- Focusable handle with role=slider, 0..10000 value and localized label/value text. -->
         <div
           ref="handleEl"
           class="k-slider-handle"

@@ -2,9 +2,16 @@
 import { computed } from 'vue';
 import type { CaptchaAppearance } from '../types';
 
+/**
+ * Kestrel `K` mark: a white letter K on a blue rounded square. Purely
+ * decorative — the localized title next to it supplies the accessible name,
+ * so the SVG is always `aria-hidden`.
+ */
 const props = withDefaults(
   defineProps<{
+    /** Rendered square size in CSS pixels (viewport units; SVG scales crisply). */
     size?: number;
+    /** `light` uses the brand blue gradient; `dark` uses lighter stops for dark cards. */
     appearance?: CaptchaAppearance;
   }>(),
   {
@@ -13,6 +20,9 @@ const props = withDefaults(
   },
 );
 
+// Several widgets can be mounted in one document, so the gradient id must be
+// unique per instance; duplicate ids would make every K mark reuse the first
+// gradient (wrong tones after switching appearance).
 const suffix = Math.random().toString(36).slice(2, 8);
 const gradientId = `kst-k-bg-${suffix}`;
 const isLight = computed(() => props.appearance === 'light');
@@ -38,6 +48,7 @@ const isLight = computed(() => props.appearance === 'light');
       </linearGradient>
     </defs>
     <rect x="4" y="4" width="120" height="120" rx="32" :fill="`url(#${gradientId})`" />
+    <!-- Hairline inner highlight gives the tile a crisp edge on both appearances. -->
     <rect
       x="4.75"
       y="4.75"
