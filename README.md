@@ -8,7 +8,7 @@
     <a href="#installation"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
     <a href="#typescript-usage"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript typed"></a>&nbsp;
     <a href="#features"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="Runtime dependencies: 0"></a>&nbsp;
-    <a href="#development-and-testing"><img src="https://img.shields.io/badge/tests-174%20passing-079455.svg" alt="Tests: 174 passing"></a>
+    <a href="#development-and-testing"><img src="https://img.shields.io/badge/tests-175%20passing-079455.svg" alt="Tests: 175 passing"></a>
   </p>
   <p>
     <a href="docs/screenshots/en/sdk-banner.png"><img src="docs/screenshots/en/sdk-banner.png" alt="Kestrel Vue 3 SDK — one component for six challenge types, strict zh-CN/en-US localization and accessible interactions"></a>
@@ -101,11 +101,14 @@
   or runtime dependencies — Vue is the only peer.
 - **Predictable lifecycle and configurable timeout.** `requestTimeoutMs`
   defaults to 30,000 ms for each challenge and verify request; valid values are
-  1000–120000 ms and invalid values fall back to 30,000 ms. The component also
-  has abort-on-change, auto-refresh for mismatch and expiry, and explicit retry
-  states for risk, rate-limit, license and transport problems.
+  1000–120000 ms and invalid values fall back to 30,000 ms. Direct `postJson`
+  and endpoint helpers validate `timeoutMs` through the exported
+  `normalizePostJsonTimeoutMs` — the same range, with an omitted or invalid
+  value falling back to 15,000 ms. The component also has abort-on-change,
+  auto-refresh for mismatch and expiry, and explicit retry states for risk,
+  rate-limit, license and transport problems.
 - **Typed and testable.** Strict TypeScript, ESM and UMD bundles, declarations
-  for every export, component/jsdom tests, and 174 tests across
+  for every export, component/jsdom tests, and 175 tests across
   15 files.
 
 ## Supported challenge types
@@ -215,7 +218,7 @@ inline versus submit-then-modal flows, see
 The SDK is **client-only**. It talks to the Kestrel server at `apiBase` and your
 own backend; it never checks credentials itself.
 
-![Kestrel Vue 3 SDK backend contract: request a challenge, submit verification + telemetry, hand the ticket to your backend, consume each attempt before checking credentials](docs/diagrams/en/backend-contract.png)
+![Kestrel Vue 3 SDK backend contract sequence: three swimlanes (browser Vue/SDK, business backend, Kestrel server) with seven messages — challenge request, CHALLENGE or ALLOW plus ticket, verify, PASS plus kt_ ticket, business request with credentials and ticket, verifyTicket(ticket, scene) atomic consume/check, and business result or Retry-Remaining; a compact footer states the default single-use budget and that verifyTicket is strictly single-use](docs/diagrams/en/backend-contract.png)
 
 1. The component requests a challenge with `scene`, `locale` and environment
    signals. The server may instead answer `ALLOW` with a ticket (silent pass);
@@ -267,15 +270,16 @@ part of this Apache-2.0 repository.
 | `preferredType` | `ChallengeType` | — | Lab/test hint, sent only when provided. The server considers it only when its operator policy allows preference for that scene (for example the exact `demo` scene of a lab) and an eligible recipe exists; it never overrides risk or server policy. Omit it from production login/action flows. |
 | `preferredRecipe` | `string` | — | Lab/test recipe hint, sent only when provided. Subject to the same scene/eligibility rules as `preferredType`; omit from production login/action flows. |
 | `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` keeps only `webdriver`, `language` and `timezone` in the signal object; pointer and click samples are still sent. `off` reads no environment signals or samples and sends `privacyMode: 'off'` on verify. |
-| `requestTimeoutMs` | `number` | `30000` | Timeout in milliseconds for each challenge and verify request. Valid range `1000..120000` inclusive; other values fall back to `30000`. Direct helper calls without `timeoutMs` still default to `15000`. |
+| `requestTimeoutMs` | `number` | `30000` | Timeout in milliseconds for each challenge and verify request. Valid range `1000..120000` inclusive; other values fall back to `30000`. Direct `postJson`/endpoint helpers use `normalizePostJsonTimeoutMs`: the same range, with an omitted or invalid `timeoutMs` falling back to `15000`. |
 | `autoLoad` | `boolean` | `true` | `false` shows a start button first. In modal mode the challenge loads when `open()` is called. |
 | `headers` | `Record<string, string>` | — | Extra headers merged over the default `Accept` / `Content-Type` headers. Never put secrets in a browser bundle. |
 
 Request defaults: `POST`, JSON, `Accept: application/json`,
 `Content-Type: application/json`, `credentials: 'same-origin'`, `cache: 'no-store'`,
 and the normalized `requestTimeoutMs` (default 30,000 ms) passed to both
-endpoints. Direct `postJson` / request-helper calls with no `timeoutMs` still
-use their 15,000 ms default. Request-affecting prop changes
+endpoints. Direct `postJson` / request-helper calls validate `timeoutMs` with
+`normalizePostJsonTimeoutMs`; an omitted or invalid value falls back to
+15,000 ms. Request-affecting prop changes
 (`apiBase`, `scene`, `siteKey`, `theme`, `locale`, `preferredType`,
 `preferredRecipe`, `telemetryLevel`, `requestTimeoutMs`, `autoLoad`, `headers`)
 abort in-flight work, reset state, and reload when `autoLoad` is enabled.
@@ -559,7 +563,7 @@ Exported constants include `SDK_VERSION`, `API_VERSION`,
 `MAX_REQUEST_TIMEOUT_MS`, `TELEMETRY_LEVELS`, `OFF_TELEMETRY_TIMEZONE` and
 `MAX_IMAGE_DATA_URL_LENGTH`. Pure helpers such as `buildChallengeRequest`,
 `parseChallengeResponse`, `parseImageDataUrl`, `isCaptchaAnswer`,
-`serializeAnswer`, `normalizeRequestTimeoutMs`, `normalizeTelemetryLevel`,
+`serializeAnswer`, `normalizeRequestTimeoutMs`, `normalizePostJsonTimeoutMs`, `normalizeTelemetryLevel`,
 `buildVerifyTelemetry`, `resolveClickSamplePoint`, `normalizeLocale` and
 `collectSignals` are exported for tests and custom integrations;
 [docs/API.md](docs/API.md) lists every export.
@@ -574,13 +578,13 @@ npm pack             # runs prepack -> build, then writes kestrel-vue3-1.0.0.tgz
 
 `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome` is the repository's quality gate; see
 [CONTRIBUTING.md](CONTRIBUTING.md) and `package.json` for the exact scripts it
-expands to. The current suite reports 174 passing tests across
+expands to. The current suite reports 175 passing tests across
 15 files, including Node protocol/telemetry tests and jsdom component tests.
 The browser command launches Vite's harness against a locally installed
 Chrome/Chromium (`KESTREL_E2E_CHROME`/`CHROME_PATH` overrides discovery;
 `--require-chrome` makes a missing browser a failure instead of a clear skip)
 and runs `axe-core` tags `wcag2a,wcag2aa`; coverage thresholds are 90%
-statements/functions/lines and 80% branches (actual 96.11/96.38/96.11/88.42).
+statements/functions/lines and 80% branches (actual statements 96.12%, branches 88.47%, functions 96.40%, lines 96.12%).
 CI targets Node 20.x, 22.x and 24.x and runs the browser step with
 `--require-chrome` on Ubuntu's preinstalled Chrome. Local Windows Chrome 159
 results are recorded in CHANGELOG; GitHub-hosted CI has not been observed here.
@@ -591,8 +595,8 @@ The built `dist/` contains `kestrel-vue3.js` (ESM), `kestrel-vue3.umd.cjs` (UMD)
 `index.d.ts` and related declarations, and `style.css`. Run
 `npm run build` from a clean checkout before consuming the local `file:../..`
 dependency used by the example. Recorded release sizes are
-88,118 bytes for the ESM bundle, 66,398 bytes for the UMD bundle,
-23,582 bytes for the stylesheet and 77,047 bytes for the tarball.
+88,255 bytes for the ESM bundle, 66,510 bytes for the UMD bundle,
+23,582 bytes for the stylesheet and 77,464 bytes for the tarball.
 
 ## Repository layout
 

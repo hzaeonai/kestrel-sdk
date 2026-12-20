@@ -8,6 +8,11 @@ wire protocol separately in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 _Updated 2026-12-20._
 
+### Diagrams and timeout normalization
+
+- Regenerated the public backend-contract diagram (en/zh-CN): a cold gray/white 2880 px-wide 2× RGBA sequence with three swimlanes (browser Vue/SDK, your backend, Kestrel server) and seven messages — challenge → CHALLENGE/ALLOW + ticket → verify → PASS + `kt_` ticket → business request + credentials + ticket → `verifyTicket(ticket, scene)` atomic consume/check → business result / Retry-Remaining. Its only footer is a compact two-line technical budget note (default `retryableAttempts=1`, login example 3, only a final 401 with remaining budget restores the same ticket, `verifyTicket` always strictly single-use). No poster styling, slogans, plate/page numbers or marketing footnotes; the layout audit reports 0 warnings.
+- Added exported `normalizePostJsonTimeoutMs(value)`: direct `postJson` and endpoint helpers keep `timeoutMs` in the inclusive 1000..120000 ms range and fall back to **15000 ms** for an omitted or invalid value (0, negative, NaN, Infinity, string, out of range). The component `normalizeRequestTimeoutMs` still falls back to 30000 ms. `request.test.ts` adds the invalid-`postJson`-timeout fallback case (now 14 tests there; **175 tests / 15 files** total). Docs/API and README export lists include the helper.
+
 ### Security and UX
 
 - Added a strict challenge-image allowlist: only embedded PNG/JPEG/WebP Base64
@@ -30,7 +35,8 @@ _Updated 2026-12-20._
   invalid values fall back to `30000`) for challenge and verify requests, with
   `DEFAULT_REQUEST_TIMEOUT_MS`, `MIN_REQUEST_TIMEOUT_MS`,
   `MAX_REQUEST_TIMEOUT_MS` and `normalizeRequestTimeoutMs`. Direct helper
-  calls without `timeoutMs` keep the `15000` ms default.
+  calls without `timeoutMs` fall back to `15000` ms (explicitly validated by
+  `normalizePostJsonTimeoutMs` in the current round).
 - `SHAPE_COUNT` number-pad activation now emits a click sample before
   submission, using the pointer position or the activated key's centre for
   keyboard activation; `full`/`minimal` submissions therefore carry a click
@@ -78,13 +84,13 @@ _Updated 2026-12-20._
 
 ### Verification
 
-- 174 tests in 15 files pass with the final
+- 175 tests in 15 files pass with the final
   sources; the quality gate is `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome`. Measured release
-  sizes: ESM `88,118` bytes, UMD `66,398` bytes, CSS
-  `23,582` bytes, tarball `77,047` bytes. The browser suite passes 11 scenarios
+  sizes: ESM `88,255` bytes, UMD `66,510` bytes, CSS
+  `23,582` bytes, tarball `77,464`. The browser suite passes 11 scenarios
   / 375 assertions plus 3 axe audits (0 violations) on Chrome 159 / Node 24.16
-  (Windows); coverage is 96.11% statements, 88.42% branches, 96.38% functions
-  and 96.11% lines. Firefox/Safari, dark-theme axe states and a manual
+  (Windows); coverage is 96.12% statements, 88.47% branches, 96.40% functions
+  and 96.12% lines. Firefox/Safari, dark-theme axe states and a manual
   assistive-technology matrix remain uncovered. The bundled widget
   screenshots are regenerated.
 

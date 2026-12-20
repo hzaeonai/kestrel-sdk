@@ -41,7 +41,9 @@ The SDK sends:
 
 The timeout is a client-side behavior and does not change any protocol field or
 the server's own limits. Direct `postJson`, `requestChallenge` and
-`requestVerify` calls that omit `timeoutMs` still default to `15000` ms.
+`requestVerify` calls use `normalizePostJsonTimeoutMs`: `timeoutMs` in the same
+`1000..120000` range is kept, and an omitted or invalid value falls back to
+`15000` ms.
 
 The Kestrel server marks challenge, verification and error responses with
 `Cache-Control: no-store`, `Pragma: no-cache` and
@@ -621,7 +623,7 @@ issued by the server:
 | Code | Where it comes from | SDK behaviour |
 |---|---|---|
 | `KESTREL_NETWORK_ERROR` | `fetch` failed before a response | `error` event, retry button |
-| `KESTREL_TIMEOUT` | Configured request timeout (component default 30,000 ms; direct helpers 15,000 ms) | `error` event, retry button |
+| `KESTREL_TIMEOUT` | Configured request timeout (component default 30,000 ms; direct helpers fall back to 15,000 ms) | `error` event, retry button |
 | `KESTREL_ABORTED` | A newer load, config change or unmount cancelled the request | Ignored; no event |
 | `KESTREL_BAD_RESPONSE` | Non-JSON 2xx, a malformed response structure, or an image that fails the allowlist | `error` event, retry button |
 | `KESTREL_UNKNOWN` | Unexpected client exception | `error` event, retry button |

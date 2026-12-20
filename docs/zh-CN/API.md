@@ -82,7 +82,7 @@ interface KestrelCaptchaProps {
 | `preferredType` | `ChallengeType` | `undefined` | 实验室/测试提示，仅在提供时发送。只有运营方策略允许该场景使用偏好（例如实验室的精确 `demo` 场景）且存在合规配方时，服务端才会考虑；否则忽略。生产登录/业务动作流程不要传。 |
 | `preferredRecipe` | `string` | `undefined` | 实验室/测试用配方提示，仅在提供时发送。场景与资格规则同 `preferredType`；首选配方必须已启用、场景匹配、运行时启用且风险允许。 |
 | `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` 会在出题请求与校验遥测中把环境信号限制为 `webdriver`、`language` 与 `timezone`，指针与点击采样仍会发送。`off` 不读取环境信号，也不记录指针、点击或时长数据；校验遥测带 `privacyMode: 'off'`、空数组与 `signals: {}`，出题请求使用 `client.signals: {}` 与 `client.timezone: 'UTC'`。 |
-| `requestTimeoutMs` | `number` | `30000` | 每次出题与校验请求的超时。有限数值在闭区间 `1000..120000` 内原样使用；缺失、非数值、非有限或超出范围时回退到 `30000`。它不会改变直接调用 `postJson` / 请求辅助函数且未传 `timeoutMs` 时的 `15000` 毫秒默认值。 |
+| `requestTimeoutMs` | `number` | `30000` | 每次出题与校验请求的超时。有限数值在闭区间 `1000..120000` 内原样使用；缺失、非数值、非有限或超出范围时回退到 `30000`。直接调用 `postJson` / 请求辅助函数时独立使用 `normalizePostJsonTimeoutMs`：同一合法范围，省略或非法 `timeoutMs` 回退 `15000`。 |
 | `autoLoad` | `boolean` | `true` | 为 `true` 时，组件在挂载与影响请求的属性变化后自动加载题目。为 `false` 时显示开始按钮；弹窗模式在调用 `open()` 时加载。 |
 | `headers` | `Record<string, string>` | `undefined` | 合并到 SDK 默认请求头（`Accept`、`Content-Type`）之上的自定义请求头，适用于 CSRF 令牌等场景。不要在浏览器端放置密钥。 |
 
@@ -109,7 +109,7 @@ interface KestrelCaptchaProps {
 - 自定义 `headers` 最后合并。
 
 `apiBase` 经过去除首尾空白、移除末尾斜杠的规范化。若 `fetch` 在收到响应前失败，SDK 报告 `KESTREL_NETWORK_ERROR`；超时是 `KESTREL_TIMEOUT`；被中止的请求是 `KESTREL_ABORTED`，组件会忽略它。
-组件属性不会改变协议，也不会改变服务端自己的超时。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 且省略 `timeoutMs` 时，仍使用 `REQUEST_TIMEOUT_MS`（`15000`）。
+组件属性不会改变协议，也不会改变服务端自己的超时。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 时使用 `normalizePostJsonTimeoutMs`：`timeoutMs` 在 `1000..120000` 内原样使用，省略或非法值回退 `REQUEST_TIMEOUT_MS`（`15000`）。
 
 ## 事件
 
@@ -442,13 +442,14 @@ type AnswerKind = CaptchaAnswer['kind'];
 function normalizeApiBase(apiBase?: string | null): string;
 function buildApiUrl(apiBase: string | null | undefined, path: string): string;
 function normalizeRequestTimeoutMs(value: unknown): number;
+function normalizePostJsonTimeoutMs(value: unknown): number;
 function buildChallengeRequest(options: ChallengeRequestOptions): ChallengeRequest;
 function postJson<T = unknown>(url: string, body: unknown, options?: PostJsonOptions): Promise<T>;
 function requestChallenge(apiBase: string, request: ChallengeRequest, options?: PostJsonOptions): Promise<unknown>;
 function requestVerify(apiBase: string, request: VerifyRequest, options?: PostJsonOptions): Promise<unknown>;
 ```
 
-`ChallengeRequestOptions` 包含必填的 `scene`，以及可选的 `locale`、`siteKey`、`theme`、`preferredType`、`preferredRecipe` 与 `telemetryLevel`。`PostJsonOptions` 为 `{ headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }`；`postJson`、`requestChallenge` 与 `requestVerify` 在省略 `timeoutMs` 时默认使用 `15000`。`normalizeRequestTimeoutMs(value)` 保留闭区间 `1000..120000` 内的有限数值，其他输入返回 `DEFAULT_REQUEST_TIMEOUT_MS`（`30000`）。组件的 `requestTimeoutMs` 使用这个规范化函数；它不会隐式作用于直接调用辅助函数的场景。
+`ChallengeRequestOptions` 包含必填的 `scene`，以及可选的 `locale`、`siteKey`、`theme`、`preferredType`、`preferredRecipe` 与 `telemetryLevel`。`PostJsonOptions` 为 `{ headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }`。`postJson`、`requestChallenge` 与 `requestVerify` 用 `normalizePostJsonTimeoutMs(value)` 校验 `timeoutMs`：闭区间 `1000..120000` 内的有限数值原样使用，省略或非法值（例如 0、负数、NaN、Infinity、字符串或越界值）回退到 `REQUEST_TIMEOUT_MS`（`15000`）。`normalizeRequestTimeoutMs(value)` 是组件的属性规范化函数：同样保留该区间，其他输入返回 `DEFAULT_REQUEST_TIMEOUT_MS`（`30000`）。两个规范化函数彼此独立，组件与直接辅助函数各有自己的回退值。
 
 `buildChallengeRequest` 会规范化语言，并把结果同时用于 `request.locale` 与 `request.client.language`。它用 `collectSignals(options.telemetryLevel ?? 'full')` 采集信号，总是添加 `sdkVersion: "1.0.0"`，且仅在传入值为真时加入可选字段。`telemetryLevel: 'off'` 时，`client.signals` 为 `{}`，不访问任何环境 API，`client.timezone` 是固定占位 `"UTC"`，且不带 `automationHints` 或 `privacyMode`。例如：
 

@@ -4,6 +4,7 @@ import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   MAX_REQUEST_TIMEOUT_MS,
   MIN_REQUEST_TIMEOUT_MS,
+  normalizePostJsonTimeoutMs,
   normalizeRequestTimeoutMs,
   REQUEST_TIMEOUT_MS,
   requestChallenge,
@@ -216,7 +217,38 @@ describe('request timeout configuration', () => {
     expect(normalizeRequestTimeoutMs(120000)).toBe(120000);
     for (const invalid of [999, 120001, 0, -1, Number.NaN, Infinity, -Infinity, '5000', {}]) {
       expect(normalizeRequestTimeoutMs(invalid)).toBe(30000);
+      expect(normalizePostJsonTimeoutMs(invalid)).toBe(15000);
     }
+    expect(normalizePostJsonTimeoutMs(undefined)).toBe(15000);
+    expect(normalizePostJsonTimeoutMs(null)).toBe(15000);
+    expect(normalizePostJsonTimeoutMs(1000)).toBe(1000);
+    expect(normalizePostJsonTimeoutMs(120000)).toBe(120000);
+  });
+
+  it('falls back to 15000 ms for an invalid raw postJson timeout instead of firing immediately', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', hangingFetch());
+    const request = buildChallengeRequest({
+      scene: 'login',
+      locale: 'zh-CN',
+      telemetryLevel: 'off',
+    });
+    let settled = false;
+    const pending = requestChallenge('/kestrel', request, { timeoutMs: 0 });
+    void pending.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    const assertion = expect(pending).rejects.toMatchObject({ code: 'KESTREL_TIMEOUT' });
+    await vi.advanceTimersByTimeAsync(14999);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await assertion;
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('applies a custom timeoutMs to challenge requests and throws KESTREL_TIMEOUT', async () => {

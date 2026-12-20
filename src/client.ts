@@ -31,8 +31,9 @@ export const MAX_REQUEST_TIMEOUT_MS = 120000;
  * Validate the component `requestTimeoutMs` prop: finite numbers in the
  * inclusive range 1000..120000 are kept, anything else (missing, non-numeric,
  * NaN/Infinity, out of range) falls back to `DEFAULT_REQUEST_TIMEOUT_MS`
- * (30000 ms). Raw `postJson`/endpoint helpers are unaffected and keep their
- * 15000 ms default when `timeoutMs` is omitted.
+ * (30000 ms). Direct `postJson`/endpoint callers use
+ * `normalizePostJsonTimeoutMs`, whose fallback is the raw client default
+ * (15000 ms).
  */
 export function normalizeRequestTimeoutMs(value: unknown): number {
   return typeof value === 'number' &&
@@ -41,6 +42,21 @@ export function normalizeRequestTimeoutMs(value: unknown): number {
     value <= MAX_REQUEST_TIMEOUT_MS
     ? value
     : DEFAULT_REQUEST_TIMEOUT_MS;
+}
+
+/**
+ * Validate a per-request `timeoutMs` for {@link postJson} and the endpoint
+ * helpers. Same inclusive 1000..120000 bounds as the component prop, but an
+ * omitted or invalid value falls back to the raw 15000 ms client default
+ * instead of the 30000 ms component default.
+ */
+export function normalizePostJsonTimeoutMs(value: unknown): number {
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= MIN_REQUEST_TIMEOUT_MS &&
+    value <= MAX_REQUEST_TIMEOUT_MS
+    ? value
+    : REQUEST_TIMEOUT_MS;
 }
 
 /** Strip trailing slashes; an empty base or `/` resolves to origin-relative URLs. */
@@ -145,7 +161,7 @@ export async function postJson<T = unknown>(
   options: PostJsonOptions = {},
 ): Promise<T> {
   const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const timeoutMs = normalizePostJsonTimeoutMs(options.timeoutMs);
   // A boolean flag distinguishes our own timeout from a caller abort, because
   // both surface as an AbortError from fetch.
   let timedOut = false;

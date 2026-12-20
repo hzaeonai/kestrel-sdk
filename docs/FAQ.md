@@ -138,7 +138,8 @@ defaults to `30000` ms; valid values are `1000..120000` ms inclusive, and an
 invalid value falls back to `30000` ms. Raise it for a slow proxy or
 network—but keep it below your own proxy and server limits, and do not busy
 retry. Direct `postJson`, `requestChallenge` and `requestVerify` calls accept
-`timeoutMs`; when it is omitted they still default to `15000` ms.
+`timeoutMs`, validated by `normalizePostJsonTimeoutMs`: the same `1000..120000`
+range is kept and an omitted or invalid value falls back to `15000` ms.
 
 ### Can challenge images come from my CDN or an HTTP(S) URL?
 
@@ -396,7 +397,7 @@ your backend, and never log it.
 
 The release quality gate runs `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome`
 (see [CONTRIBUTING.md](../CONTRIBUTING.md) for the exact configured scripts).
-The Vitest suite reports 174 passing tests in 15 files, including Node
+The Vitest suite reports 175 passing tests in 15 files, including Node
 protocol/telemetry tests and jsdom component tests. `npm run test:browser`
 additionally runs 11 Playwright scenarios (375 assertions) against a
 locally installed Chrome and three axe-core WCAG 2 A/AA audits (0 violations

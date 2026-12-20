@@ -43,7 +43,7 @@ npm pack
 
 Run the relevant checks before opening a pull request. CI runs the same steps
 with `npm pack` on Node 20.x, 22.x and 24.x. The Vitest suite currently reports
-174 passing tests across 15 files; the browser suite runs 11 scenarios / 375
+175 passing tests across 15 files; the browser suite runs 11 scenarios / 375
 assertions with three axe audits (0 violations on the recorded Windows Chrome
 159 run; GitHub-hosted CI has not been observed here).
 

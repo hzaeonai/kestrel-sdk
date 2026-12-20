@@ -8,7 +8,7 @@
     <a href="#安装"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
     <a href="#typescript-用法"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript 类型支持"></a>&nbsp;
     <a href="#特性"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="运行时依赖：0"></a>&nbsp;
-    <a href="#开发与测试"><img src="https://img.shields.io/badge/tests-174%20passing-079455.svg" alt="测试：174 项通过"></a>
+    <a href="#开发与测试"><img src="https://img.shields.io/badge/tests-175%20passing-079455.svg" alt="测试：175 项通过"></a>
   </p>
   <p>
     <a href="docs/screenshots/zh-CN/sdk-banner.png"><img src="docs/screenshots/zh-CN/sdk-banner.png" alt="Kestrel Vue 3 SDK — 一个组件支持六类题型、严格中英文与无障碍交互"></a>
@@ -67,8 +67,8 @@
 - **端到端本地化。** `zh-CN` 与 `en-US` 词典覆盖全部可见文案与无障碍标签；规范化后的语言标识也会随出题请求发送，保证服务端题面与卡片语言一致。
 - **Aperture K 品牌识别。** 卡片头部使用官方 Aperture K 内联 SVG，后接小写 `kestrel` 字标（中文为 `kestrel 锐识`），再以分隔线隔开本地化次级标题 `安全验证` / `Security check`；页脚的小号标识重复 Aperture K 与字标。页面标题不属于 Logo，设置 `title` 只替换标题。
 - **可定制主题且自包含。** 内置亮色与暗色两套令牌，可覆盖的 `--kst-*` CSS 变量与稳定的类名钩子。不加载远程字体、图片、CDN，也没有运行时依赖，唯一对等依赖是 Vue。
-- **可预期的生命周期与可配超时。** `requestTimeoutMs` 对每次出题与校验请求默认 30,000 毫秒；合法范围 1000–120000 毫秒，非法值回退 30,000 毫秒。组件还具备属性变化时中止旧请求、答案不匹配或过期后自动换题，并对风险、限流、授权与传输异常显示明确的错误与重试入口。
-- **类型完备，易于测试。** 严格 TypeScript、ESM 与 UMD 两种产物、所有导出类型声明、组件/jsdom 测试，以及 15 个文件中共 174 项测试。
+- **可预期的生命周期与可配超时。** `requestTimeoutMs` 对每次出题与校验请求默认 30,000 毫秒；合法范围 1000–120000 毫秒，非法值回退 30,000 毫秒。直接调用 `postJson` 与请求辅助函数时，`timeoutMs` 由导出的 `normalizePostJsonTimeoutMs` 校验：同一合法范围，省略或非法值回退 15,000 毫秒。组件还具备属性变化时中止旧请求、答案不匹配或过期后自动换题，并对风险、限流、授权与传输异常显示明确的错误与重试入口。
+- **类型完备，易于测试。** 严格 TypeScript、ESM 与 UMD 两种产物、所有导出类型声明、组件/jsdom 测试，以及 15 个文件中共 175 项测试。
 
 ## 支持的题型
 
@@ -161,7 +161,7 @@ async function onLoginFailed(response: Response) {
 
 SDK 只负责**浏览器端**。它访问 `apiBase` 上的 Kestrel 服务端，以及你自己的后端；它本身不校验用户凭据。
 
-![Kestrel Vue 3 SDK 后端契约流程图：请求挑战、提交校验与遥测、把票据交给你的后端、先消费本次尝试再校验凭据](docs/diagrams/zh-CN/backend-contract.png)
+![Kestrel Vue 3 SDK 后端契约时序图：三条泳道（浏览器 Vue/SDK、业务后端、Kestrel 服务端）与七条消息——挑战请求、CHALLENGE 或 ALLOW 加票据、校验、PASS 加 kt_ 票据、携带凭据与票据的业务请求、verifyTicket(ticket, scene) 原子消费/校验、业务结果或 Retry-Remaining；底部紧凑说明默认单次预算与 verifyTicket 始终严格单次](docs/diagrams/zh-CN/backend-contract.png)
 
 1. 组件携带 `scene`、`locale` 与环境信号请求题目。服务端也可能直接返回 `ALLOW` 与票据（静默放行），此时组件同样触发 `verified`。
 2. 用户完成题目后，SDK 把 `challengeId`、`answer` 与 `track.v1` 遥测发送到 `/v1/verify`，在 `PASS` 时拿到短期票据。
@@ -185,11 +185,11 @@ SDK 从不调用你的登录接口，不校验票据，也不会在控制台输�
 | `preferredType` | `ChallengeType` | — | 实验室/测试提示，仅在提供时发送。只有运营方策略允许该场景使用偏好（例如实验室的精确 `demo` 场景）且存在合规配方时，服务端才会考虑；绝不会凌驾于风险或服务端策略之上。生产登录/业务动作流程请省略。 |
 | `preferredRecipe` | `string` | — | 实验室/测试用配方提示，仅在提供时发送。场景与资格规则同 `preferredType`；生产登录/业务动作流程请省略。 |
 | `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` 时信号对象只保留 `webdriver`、`language` 与 `timezone`，指针与点击采样照常发送。`off` 不读取环境信号或采样，校验遥测带 `privacyMode: 'off'`。 |
-| `requestTimeoutMs` | `number` | `30000` | 每次出题与校验请求的超时毫秒数。合法范围为闭区间 `1000..120000`；其他值回退到 `30000`。直接调用辅助函数且未传 `timeoutMs` 时仍默认 `15000`。 |
+| `requestTimeoutMs` | `number` | `30000` | 每次出题与校验请求的超时毫秒数。合法范围为闭区间 `1000..120000`；其他值回退到 `30000`。直接调用 `postJson`/端点辅助函数时使用 `normalizePostJsonTimeoutMs`：同一合法范围，省略或非法 `timeoutMs` 回退 `15000`。 |
 | `autoLoad` | `boolean` | `true` | 为 `false` 时先显示开始按钮。弹窗模式在调用 `open()` 时加载题目。 |
 | `headers` | `Record<string, string>` | — | 合并到默认 `Accept` / `Content-Type` 之上的附加请求头。不要把密钥放进浏览器端代码。 |
 
-请求默认值：`POST`、JSON、`Accept: application/json`、`Content-Type: application/json`、`credentials: 'same-origin'`、`cache: 'no-store'`，并把规范化后的 `requestTimeoutMs`（默认 30,000 毫秒）用于两个端点。直接调用 `postJson` / 请求辅助函数且未传 `timeoutMs` 时，仍使用默认的 15,000 毫秒。会影响请求的属性（`apiBase`、`scene`、`siteKey`、`theme`、`locale`、`preferredType`、`preferredRecipe`、`telemetryLevel`、`requestTimeoutMs`、`autoLoad`、`headers`）变化时，会中止进行中的请求、重置状态，并在 `autoLoad` 开启时重新加载。
+请求默认值：`POST`、JSON、`Accept: application/json`、`Content-Type: application/json`、`credentials: 'same-origin'`、`cache: 'no-store'`，并把规范化后的 `requestTimeoutMs`（默认 30,000 毫秒）用于两个端点。直接调用 `postJson` / 请求辅助函数时用 `normalizePostJsonTimeoutMs` 校验 `timeoutMs`；省略或非法值回退 15,000 毫秒。会影响请求的属性（`apiBase`、`scene`、`siteKey`、`theme`、`locale`、`preferredType`、`preferredRecipe`、`telemetryLevel`、`requestTimeoutMs`、`autoLoad`、`headers`）变化时，会中止进行中的请求、重置状态，并在 `autoLoad` 开启时重新加载。
 
 ## 事件
 
@@ -340,7 +340,7 @@ function onFailed(event: FailedEvent) {
 }
 ```
 
-其他导出的类型包括 `KestrelCaptchaProps`、`KestrelCaptchaState`、`CaptchaErrorEvent`、`LoadedEvent`、`TelemetryLevel`、`TelemetryInput`、`VerifyTelemetryInput`、`ClickSampleEventLike`、`ChallengeData`、`AllowData`、`ChallengeResponse`、`ChallengeRequest`、`ChallengeParams`、`CaptchaAnswer`、`Telemetry`、`VerifyRequest`、`ApiErrorPayload` 与 `KestrelRequestError`。导出的常量包括 `SDK_VERSION`、`API_VERSION`、`DEFAULT_REQUEST_TIMEOUT_MS`、`MIN_REQUEST_TIMEOUT_MS`、`MAX_REQUEST_TIMEOUT_MS`、`TELEMETRY_LEVELS`、`OFF_TELEMETRY_TIMEZONE` 与 `MAX_IMAGE_DATA_URL_LENGTH`。`buildChallengeRequest`、`parseChallengeResponse`、`parseImageDataUrl`、`isCaptchaAnswer`、`serializeAnswer`、`normalizeRequestTimeoutMs`、`normalizeTelemetryLevel`、`buildVerifyTelemetry`、`resolveClickSamplePoint`、`normalizeLocale`、`collectSignals` 等纯函数也对外导出，便于测试与自定义集成；全部导出见 [docs/zh-CN/API.md](docs/zh-CN/API.md)。
+其他导出的类型包括 `KestrelCaptchaProps`、`KestrelCaptchaState`、`CaptchaErrorEvent`、`LoadedEvent`、`TelemetryLevel`、`TelemetryInput`、`VerifyTelemetryInput`、`ClickSampleEventLike`、`ChallengeData`、`AllowData`、`ChallengeResponse`、`ChallengeRequest`、`ChallengeParams`、`CaptchaAnswer`、`Telemetry`、`VerifyRequest`、`ApiErrorPayload` 与 `KestrelRequestError`。导出的常量包括 `SDK_VERSION`、`API_VERSION`、`DEFAULT_REQUEST_TIMEOUT_MS`、`MIN_REQUEST_TIMEOUT_MS`、`MAX_REQUEST_TIMEOUT_MS`、`TELEMETRY_LEVELS`、`OFF_TELEMETRY_TIMEZONE` 与 `MAX_IMAGE_DATA_URL_LENGTH`。`buildChallengeRequest`、`parseChallengeResponse`、`parseImageDataUrl`、`isCaptchaAnswer`、`serializeAnswer`、`normalizeRequestTimeoutMs`、`normalizePostJsonTimeoutMs`、`normalizeTelemetryLevel`、`buildVerifyTelemetry`、`resolveClickSamplePoint`、`normalizeLocale`、`collectSignals` 等纯函数也对外导出，便于测试与自定义集成；全部导出见 [docs/zh-CN/API.md](docs/zh-CN/API.md)。
 
 ## 开发与测试
 
@@ -350,10 +350,10 @@ npm run lint && npm run format:check && npm test && npm run test:coverage && npm
 npm pack             # 触发 prepack -> build，然后生成 kestrel-vue3-1.0.0.tgz
 ```
 
-`npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome` 是本仓库的质量门禁；它展开后的精确脚本见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 `package.json`。当前测试套件在 15 个文件中共有 174 项测试通过，包含 Node 协议/遥测测试与 jsdom 组件测试。浏览器命令启动 Vite harness 并驱动本机已安装的 Chrome/Chromium（`KESTREL_E2E_CHROME`/`CHROME_PATH` 覆盖自动发现；缺少浏览器时默认清晰跳过，`--require-chrome` 则硬失败），并运行 `axe-core` 的 `wcag2a,wcag2aa` 规则；覆盖率阈值为语句/函数/行 90%、分支 80%（实测 96.11/96.38/96.11/88.42）。CI 目标为 Node 20.x、22.x、24.x，并在 Ubuntu 预装 Chrome 上以 `--require-chrome` 运行浏览器步骤；本地 Windows Chrome 159 结果记录于 CHANGELOG，本会话未观察 GitHub 托管 CI 的实际运行。自动化检查不能替代你在自己支持的浏览器与辅助技术上的测试。
+`npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome` 是本仓库的质量门禁；它展开后的精确脚本见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 `package.json`。当前测试套件在 15 个文件中共有 175 项测试通过，包含 Node 协议/遥测测试与 jsdom 组件测试。浏览器命令启动 Vite harness 并驱动本机已安装的 Chrome/Chromium（`KESTREL_E2E_CHROME`/`CHROME_PATH` 覆盖自动发现；缺少浏览器时默认清晰跳过，`--require-chrome` 则硬失败），并运行 `axe-core` 的 `wcag2a,wcag2aa` 规则；覆盖率阈值为语句/函数/行 90%、分支 80%（实测语句 96.12%、分支 88.47%、函数 96.40%、行 96.12%）。CI 目标为 Node 20.x、22.x、24.x，并在 Ubuntu 预装 Chrome 上以 `--require-chrome` 运行浏览器步骤；本地 Windows Chrome 159 结果记录于 CHANGELOG，本会话未观察 GitHub 托管 CI 的实际运行。自动化检查不能替代你在自己支持的浏览器与辅助技术上的测试。
 
 构建后的 `dist/` 包含 `kestrel-vue3.js`（ESM）、`kestrel-vue3.umd.cjs`（UMD）、`index.d.ts` 及相关声明，以及 `style.css`。使用示例中的本地 `file:../..` 依赖前，请先在仓库根目录运行 `npm run build`。
-本次发布的记录大小为：ESM 产物 `88,118` 字节，UMD 产物 `66,398` 字节，样式表 `23,582` 字节，压缩包 `77,047` 字节。
+本次发布的记录大小为：ESM 产物 `88,255` 字节，UMD 产物 `66,510` 字节，样式表 `23,582` 字节，压缩包 `77,464` 字节。
 
 ## 仓库结构
 

@@ -24,7 +24,7 @@ SDK 发送请求时使用：
 - 由组件的 `requestTimeoutMs` 决定的 `AbortController` 超时（默认 `30000` 毫秒；合法有限值为 `1000..120000`，非法值回退 `30000`）；
 - 跨源请求不会携带 Cookie（仅同源凭据）；如需认证，请由后端通过 `headers` 提供显式 `Authorization` 请求头。
 
-超时是客户端行为，不改变任何协议字段或服务端自己的限制。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 且省略 `timeoutMs` 时，仍默认 `15000` 毫秒。
+超时是客户端行为，不改变任何协议字段或服务端自己的限制。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 时使用 `normalizePostJsonTimeoutMs`：同样保留 `1000..120000` 的 `timeoutMs`，省略或非法值回退 `15000` 毫秒。
 
 Kestrel 服务端会为出题、校验与错误响应标记 `Cache-Control: no-store`、`Pragma: no-cache` 与 `X-Content-Type-Options: nosniff`。成功响应使用 HTTP 200；错误使用[错误与状态码](#错误与状态码)中列出的 HTTP 状态。
 
@@ -492,7 +492,7 @@ HTTP 200：
 | 错误码 | 来源 | SDK 行为 |
 |---|---|---|
 | `KESTREL_NETWORK_ERROR` | `fetch` 在收到响应前失败 | `error` 事件，显示重试按钮 |
-| `KESTREL_TIMEOUT` | 配置的请求超时（组件默认 30,000 毫秒；直接调用辅助函数默认 15,000 毫秒） | `error` 事件，显示重试按钮 |
+| `KESTREL_TIMEOUT` | 配置的请求超时（组件默认 30,000 毫秒；直接调用辅助函数回退 15,000 毫秒） | `error` 事件，显示重试按钮 |
 | `KESTREL_ABORTED` | 新的加载、配置变化或卸载取消了请求 | 忽略，不触发事件 |
 | `KESTREL_BAD_RESPONSE` | 2xx 但非 JSON、响应结构格式错误，或图片未通过白名单 | `error` 事件，显示重试按钮 |
 | `KESTREL_UNKNOWN` | 意外的客户端异常 | `error` 事件，显示重试按钮 |

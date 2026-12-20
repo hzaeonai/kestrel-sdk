@@ -95,7 +95,7 @@ interface KestrelCaptchaProps {
 | `preferredType` | `ChallengeType` | `undefined` | Lab/test hint sent only when provided. The server considers it only when its policy allows preference for that scene (for example the exact `demo` scene of a lab) and an eligible recipe exists; otherwise it is ignored. Omit in production login/action flows. |
 | `preferredRecipe` | `string` | `undefined` | Lab/test recipe hint sent only when provided. Same scene/eligibility rules as `preferredType`; a preferred recipe must be enabled, scene-matched, runtime-enabled and risk-allowed. |
 | `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` restricts environment signals to `webdriver`, `language` and `timezone` in both the challenge request and verify telemetry; pointer and click samples are still sent. `off` reads no environment signals and records no pointer, click or duration data. Verify telemetry carries `privacyMode: 'off'`, empty arrays and `signals: {}`; the challenge request uses `client.signals: {}` and `client.timezone: 'UTC'`. |
-| `requestTimeoutMs` | `number` | `30000` | Timeout for each challenge and verify request. Finite values in the inclusive range `1000..120000` are kept; missing, non-numeric, non-finite or out-of-range values fall back to `30000`. It does not change the `15000` ms default of direct `postJson` / request-helper calls without `timeoutMs`. |
+| `requestTimeoutMs` | `number` | `30000` | Timeout for each challenge and verify request. Finite values in the inclusive range `1000..120000` are kept; missing, non-numeric, non-finite or out-of-range values fall back to `30000`. Direct `postJson` / request-helper calls use `normalizePostJsonTimeoutMs` independently: the same range, with an omitted or invalid `timeoutMs` falling back to `15000`. |
 | `autoLoad` | `boolean` | `true` | With `true`, the component loads a challenge on mount and after request-affecting prop changes. With `false`, it shows a start button; in modal mode the challenge loads when `open()` is called. |
 | `headers` | `Record<string, string>` | `undefined` | Custom headers merged over the SDK's defaults (`Accept`, `Content-Type`) for challenge and verify requests. Useful for CSRF tokens. Never ship secrets in a browser. |
 
@@ -130,8 +130,9 @@ Requests use `buildChallengeRequest` and `postJson`:
 fails before a response, the SDK reports `KESTREL_NETWORK_ERROR`; a timeout is
 `KESTREL_TIMEOUT`; an aborted request is `KESTREL_ABORTED` and is ignored by the
 component. The component prop does not alter the protocol or the server's own
-timeouts. Direct `postJson`, `requestChallenge` and `requestVerify` calls that
-omit `timeoutMs` still use `REQUEST_TIMEOUT_MS` (`15000`).
+timeouts. Direct `postJson`, `requestChallenge` and `requestVerify` calls use
+`normalizePostJsonTimeoutMs`: `timeoutMs` in `1000..120000` is kept, and an
+omitted or invalid value falls back to `REQUEST_TIMEOUT_MS` (`15000`).
 
 ## Events
 
@@ -512,6 +513,7 @@ a type-only import where appropriate.
 function normalizeApiBase(apiBase?: string | null): string;
 function buildApiUrl(apiBase: string | null | undefined, path: string): string;
 function normalizeRequestTimeoutMs(value: unknown): number;
+function normalizePostJsonTimeoutMs(value: unknown): number;
 function buildChallengeRequest(options: ChallengeRequestOptions): ChallengeRequest;
 function postJson<T = unknown>(url: string, body: unknown, options?: PostJsonOptions): Promise<T>;
 function requestChallenge(apiBase: string, request: ChallengeRequest, options?: PostJsonOptions): Promise<unknown>;
@@ -521,11 +523,14 @@ function requestVerify(apiBase: string, request: VerifyRequest, options?: PostJs
 `ChallengeRequestOptions` has `scene` (required), optional `locale`, `siteKey`,
 `theme`, `preferredType`, `preferredRecipe` and `telemetryLevel`.
 `PostJsonOptions` is `{ headers?: Record<string, string>; signal?: AbortSignal;
-timeoutMs?: number }`; `postJson`, `requestChallenge` and `requestVerify` default
-`timeoutMs` to `15000` when it is omitted. `normalizeRequestTimeoutMs(value)`
-keeps finite numbers in `1000..120000` inclusive and otherwise returns
-`DEFAULT_REQUEST_TIMEOUT_MS` (`30000`). That normalizer is what the component
-uses for `requestTimeoutMs`; it is not applied implicitly to direct helper calls.
+timeoutMs?: number }`. `postJson`, `requestChallenge` and `requestVerify`
+validate `timeoutMs` with `normalizePostJsonTimeoutMs(value)`: finite numbers in
+`1000..120000` inclusive are kept, while an omitted or invalid value (for
+example 0, a negative number, NaN, Infinity, a string or an out-of-range value)
+falls back to `REQUEST_TIMEOUT_MS` (`15000`). `normalizeRequestTimeoutMs(value)`
+is the component's prop normalizer: it keeps the same range and otherwise
+returns `DEFAULT_REQUEST_TIMEOUT_MS` (`30000`). The two normalizers are separate,
+so the component and direct helpers each keep their own fallback.
 
 `buildChallengeRequest` normalizes the locale and uses the resulting value for
 both `request.locale` and `request.client.language`. It collects signals with

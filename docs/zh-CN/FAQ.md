@@ -87,7 +87,7 @@ SDK 使用 `credentials: 'same-origin'`，不是 `'include'`。同源请求会�
 
 ### 请求超时
 
-组件会按 `requestTimeoutMs` 中止出题或校验请求，并报告 `KESTREL_TIMEOUT`（`error` 事件，显示重试按钮）。该属性默认 `30000` 毫秒；合法范围为闭区间 `1000..120000` 毫秒，非法值回退到 `30000` 毫秒。代理或网络较慢时可以调大，但应低于你自己的代理与服务端超时，也不要做密集重试。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 时可用 `timeoutMs`；省略时仍默认 `15000` 毫秒。
+组件会按 `requestTimeoutMs` 中止出题或校验请求，并报告 `KESTREL_TIMEOUT`（`error` 事件，显示重试按钮）。该属性默认 `30000` 毫秒；合法范围为闭区间 `1000..120000` 毫秒，非法值回退到 `30000` 毫秒。代理或网络较慢时可以调大，但应低于你自己的代理与服务端超时，也不要做密集重试。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 时可用 `timeoutMs`，由 `normalizePostJsonTimeoutMs` 校验：同样保留 `1000..120000`，省略或非法值回退 `15000` 毫秒。
 
 ### 题目图片可以来自我的 CDN 或 HTTP(S) URL 吗？
 
@@ -205,7 +205,7 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### 测试与浏览器支持情况如何？
 
-发布质量门禁执行 `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome`（精确配置的脚本见 [CONTRIBUTING.md](../../CONTRIBUTING.md)）。Vitest 套件在 15 个文件中共有 174 项测试通过，包含 Node 协议/遥测测试与 jsdom 组件测试。`npm run test:browser` 另以本机已安装的 Chrome 运行 Playwright 的 11 个场景、375 条断言，以及三次 axe-core WCAG 2 A/AA 审计（本次发布 0 违规；仅覆盖浅色 inline-ready、load-error、modal-open 三态）。CI 目标为 Node 20.x、22.x、24.x。这些自动化检查不能替代辅助技术测试，也未覆盖 Firefox/Safari 与深色状态；请另行测试目标浏览器组合。浏览器要求见 [README.zh-CN.md](../../README.zh-CN.md#浏览器支持与-ssr)。
+发布质量门禁执行 `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome`（精确配置的脚本见 [CONTRIBUTING.md](../../CONTRIBUTING.md)）。Vitest 套件在 15 个文件中共有 175 项测试通过，包含 Node 协议/遥测测试与 jsdom 组件测试。`npm run test:browser` 另以本机已安装的 Chrome 运行 Playwright 的 11 个场景、375 条断言，以及三次 axe-core WCAG 2 A/AA 审计（本次发布 0 违规；仅覆盖浅色 inline-ready、load-error、modal-open 三态）。CI 目标为 Node 20.x、22.x、24.x。这些自动化检查不能替代辅助技术测试，也未覆盖 Firefox/Safari 与深色状态；请另行测试目标浏览器组合。浏览器要求见 [README.zh-CN.md](../../README.zh-CN.md#浏览器支持与-ssr)。
 
 ### 发现安全问题该去哪里报告？
 
