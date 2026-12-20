@@ -8,7 +8,7 @@
     <a href="#安装"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
     <a href="#typescript-用法"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript 类型支持"></a>&nbsp;
     <a href="#特性"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="运行时依赖：0"></a>&nbsp;
-    <a href="#开发与测试"><img src="https://img.shields.io/badge/tests-75%20passing-079455.svg" alt="测试：75 项通过"></a>
+    <a href="#开发与测试"><img src="https://img.shields.io/badge/tests-76%20passing-079455.svg" alt="测试：76 项通过"></a>
   </p>
   <p>
     <a href="docs/screenshots/zh-CN/sdk-banner.png"><img src="docs/screenshots/zh-CN/sdk-banner.png" alt="Kestrel Vue 3 SDK — 一个组件支持六类题型、严格中英文与无障碍交互"></a>
@@ -66,7 +66,7 @@
 - **Aperture K 品牌识别。** 卡片头部使用官方 Aperture K 内联 SVG，后接小写 `kestrel` 字标（中文为 `kestrel 锐识`），再以分隔线隔开本地化次级标题 `安全验证` / `Security check`；页脚的小号标识重复 Aperture K 与字标。页面标题不属于 Logo，设置 `title` 只替换标题。
 - **可定制主题且自包含。** 内置亮色与暗色两套令牌，可覆盖的 `--kst-*` CSS 变量与稳定的类名钩子。不加载远程字体、图片、CDN，也没有运行时依赖，唯一对等依赖是 Vue。
 - **可预期的生命周期。** 15 秒请求超时、属性变化时中止旧请求、答案不匹配或过期后自动换题，而风险、限流、授权与传输异常只显示明确的错误和重试入口。
-- **类型完备，易于测试。** 严格 TypeScript、ESM 与 UMD 两种产物、所有导出的类型声明，仓库内含 75 项单元测试。
+- **类型完备，易于测试。** 严格 TypeScript、ESM 与 UMD 两种产物、所有导出的类型声明，仓库内含 76 项单元测试。
 
 ## 支持的题型
 
@@ -152,17 +152,7 @@ async function onLoginFailed() {
 
 SDK 只负责**浏览器端**。它访问 `apiBase` 上的 Kestrel 服务端，以及你自己的后端；它本身不校验用户凭据。
 
-```text
-浏览器：KestrelCaptcha ── POST {apiBase}/v1/challenge ──▶ Kestrel 服务端
-                        ◀── CHALLENGE（图片与题面）或 ALLOW（票据）
-        用户完成题目
-                        ── POST {apiBase}/v1/verify ────▶ Kestrel 服务端
-                        ◀── PASS 与一次性票据
-
-浏览器：登录表单 ── X-Kestrel-Ticket: kt_… ───────────▶ 你的后端
-                                                        ├─ 按场景 "login" 消费票据
-                                                        └─ 再校验凭据或执行受保护操作
-```
+![Kestrel Vue 3 SDK 后端契约流程图：请求挑战、提交校验与遥测、把一次性票据交给你的后端、先消费票据再校验凭据](docs/diagrams/zh-CN/backend-contract.png)
 
 1. 组件携带 `scene`、`locale` 与环境信号请求题目。服务端也可能直接返回 `ALLOW` 与票据（静默放行），此时组件同样触发 `verified`。
 2. 用户完成题目后，SDK 把 `challengeId`、`answer` 与 `track.v1` 遥测发送到 `/v1/verify`，在 `PASS` 时拿到一次性票据。
@@ -243,9 +233,9 @@ const state = captcha.value?.getState();
 | `signals` | 下文列出的环境信号。 | `minimal` 只保留三个字段。 |
 | `locale` | 本次作答规范化后的 `zh-CN` 或 `en-US`。 | — |
 
-`full` 模式下的 `signals` 会在浏览器提供时包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen { w, h }`、`viewport { w, h }`、`devicePixelRatio` 与 `cookieEnabled`。`telemetryLevel="minimal"` 只发送 `webdriver`、`language` 与 `timezone`。出题请求中的 `client.signals` 使用同样的结构。
+`full` 模式下的 `signals` 会在浏览器提供时包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen { w, h }`、`viewport { w, h }`、`devicePixelRatio` 与 `cookieEnabled`。只有 `full` 模式还可能在 `signals.automationHints` 中附带固定类别列表（`playwright`、`webdriver-globals`、`chromedriver-globals`、`phantom-nightmare`）：仅检查一组有界的浏览器全局辅助对象名称是否存在，不读取原始值或属性内容。该提示可选、可伪造，隐身脚本或操作系统级自动化可能完全没有这些特征；它只是补充风险信号，不能证明访客是机器人。`minimal` 模式不发送 `automationHints`。出题请求中的 `client.signals` 使用同样的结构。
 
-SDK 只读取上面列出的值（来自 `navigator`、`screen`、`window`、`Intl` 与 `performance`）。它**不会**读取表单字段、输入值、页面文本、存储内容、Cookie 或任何第三方状态，也不会请求分析服务、字体、CDN 或其他来源。请求只会发往 `apiBase`；题目图片是该服务端返回的 data URL。`headers` 用于接入授权或 CSRF 请求头等集成需求；不要把密钥放进浏览器端代码。
+SDK 只读取上面列出的值（来自 `navigator`、`screen`、`window` 的固定辅助对象存在性检查、`Intl` 与 `performance`）。它**不会**读取表单字段、输入值、页面文本、存储内容、Cookie 或任何第三方状态，也不会请求分析服务、字体、CDN 或其他来源。请求只会发往 `apiBase`；题目图片是该服务端返回的 data URL。`headers` 用于接入授权或 CSRF 请求头等集成需求；不要把密钥放进浏览器端代码。
 
 浏览器信号与遥测都可能被伪造，它们只是风险特征，不是身份凭据。限制由 SDK 执行，并由服务端再次校验；详见 [docs/zh-CN/PROTOCOL.md](docs/zh-CN/PROTOCOL.md#遥测trackv1)。
 
@@ -343,41 +333,22 @@ function onFailed(event: FailedEvent) {
 
 ```bash
 npm ci
-npm test             # 6 个文件共 75 项测试（Vitest，Node 环境）
+npm test             # 6 个文件共 76 项测试（Vitest，Node 环境）
 npm run typecheck    # vue-tsc --noEmit
 npm run build        # 类型检查 + ESM/UMD + 声明文件 + CSS + 产物检查
 npm run check:dist   # 检查构建产物的结构
 npm pack             # 触发 prepack -> build，然后生成 kestrel-vue3-1.0.0.tgz
 ```
 
-当前测试共 75 项，全部通过：协议与客户端 19 项、工具函数 17 项、国际化 12 项、模板审计 12 项、遥测 10 项、请求构造 5 项。已在 Node 24.16.0 下本地验证。CI 工作流在 Node 20.x、22.x、24.x 上依次执行 `npm ci`、`npm test`、`npm run typecheck`、`npm run build` 与 `npm pack`。浏览器端到端测试与服务端测试不在本仓库内；这里的协议与遥测测试都是单元测试。
+当前测试共 76 项，全部通过：协议与客户端 19 项、工具函数 17 项、国际化 12 项、模板审计 12 项、遥测 11 项（含 `automationHints` 用例）、请求构造 5 项。已在 Node 24.16.0 与 Linux Node 22 下本地验证。CI 工作流在 Node 20.x、22.x、24.x 上依次执行 `npm ci`、`npm test`、`npm run typecheck`、`npm run build` 与 `npm pack`。浏览器端到端测试与服务端测试不在本仓库内；这里的协议与遥测测试都是单元测试。
 
 构建后的 `dist/` 包含 `kestrel-vue3.js`（ESM）、`kestrel-vue3.umd.cjs`（UMD）、`index.d.ts` 及相关声明，以及 `style.css`。使用示例中的本地 `file:../..` 依赖前，请先在仓库根目录运行 `npm run build`。
 
 ## 仓库结构
 
-```text
-.github/              CI、issue 表单与拉取请求模板
-docs/                 英文开发者文档
-docs/zh-CN/           中文文档（与英文文档一一对应）
-docs/screenshots/     英文（en/）与中文（zh-CN/）组件截图
-examples/             vue-quickstart 与双语说明
-src/                  Vue 组件、协议、请求客户端、国际化、遥测与样式
-tests/                Vitest 单元测试
-scripts/              构建产物检查
-package.json          包信息、脚本与导出
-vite.config.ts        ESM + UMD 库构建与 Vitest 配置
-tsconfig*.json        严格 TypeScript 配置
-README.md             英文 README
-README.zh-CN.md       本文件
-CHANGELOG.md          版本记录
-CONTRIBUTING.md       贡献流程
-SECURITY.md           私下报告安全问题
-SUPPORT.md            获取帮助的途径
-CODE_OF_CONDUCT.md    社区行为准则
-NOTICE                商标与内置资源说明
-LICENSE               Apache License 2.0
-```
+![Kestrel Vue 3 SDK 仓库结构图：源码与测试、文档与示例、包与构建配置、入口 README、社区与安全政策、许可与声明](docs/diagrams/zh-CN/sdk-repository-map.png)
+
+SDK 仅用于浏览器端并采用 Apache-2.0；Kestrel 服务端、运营后台、风险引擎与商业文档属于独立产品，不在本仓库内。
 
 ## 文档
 

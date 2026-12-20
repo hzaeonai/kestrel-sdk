@@ -150,6 +150,13 @@ export interface ClientSignals {
   };
   devicePixelRatio?: number;
   cookieEnabled?: boolean;
+  /**
+   * Optional, bounded names of browser-level automation helpers observed in
+   * `full` telemetry (for example a Playwright binding or ChromeDriver global).
+   * This is a supplemental risk hint, not proof that the visitor is a bot;
+   * legitimate browser extensions can expose similarly named globals.
+   */
+  automationHints?: string[];
 }
 
 /** Client block attached to every challenge request. */

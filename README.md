@@ -8,7 +8,7 @@
     <a href="#installation"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
     <a href="#typescript-usage"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript typed"></a>&nbsp;
     <a href="#features"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="Runtime dependencies: 0"></a>&nbsp;
-    <a href="#development-and-testing"><img src="https://img.shields.io/badge/tests-75%20passing-079455.svg" alt="Tests: 75 passing"></a>
+    <a href="#development-and-testing"><img src="https://img.shields.io/badge/tests-76%20passing-079455.svg" alt="Tests: 76 passing"></a>
   </p>
   <p>
     <a href="docs/screenshots/en/sdk-banner.png"><img src="docs/screenshots/en/sdk-banner.png" alt="Kestrel Vue 3 SDK — one component for six challenge types, strict zh-CN/en-US localization and accessible interactions"></a>
@@ -88,7 +88,7 @@
   auto-refresh for mismatch and expiry, and explicit retry states for risk,
   rate-limit, license and transport problems.
 - **Typed and testable.** Strict TypeScript, ESM and UMD bundles, declarations
-  for every export, and 75 unit tests in the repository.
+  for every export, and 76 unit tests in the repository.
 
 ## Supported challenge types
 
@@ -188,17 +188,7 @@ ticket handling and the locale switcher, is in
 The SDK is **client-only**. It talks to the Kestrel server at `apiBase` and your
 own backend; it never checks credentials itself.
 
-```text
-Browser: KestrelCaptcha ── POST {apiBase}/v1/challenge ──▶ Kestrel server
-                          ◀── CHALLENGE (images + prompt) or ALLOW (ticket)
-          user solves
-                          ── POST {apiBase}/v1/verify ────▶ Kestrel server
-                          ◀── PASS + one-time ticket
-
-Browser: your login form ── X-Kestrel-Ticket: kt_… ─────▶ Your backend
-                                                           ├─ consume ticket for scene "login"
-                                                           └─ then check credentials / act
-```
+![Kestrel Vue 3 SDK backend contract: request a challenge, submit verification + telemetry, pass the one-time ticket to your backend, consume it before checking credentials](docs/diagrams/en/backend-contract.png)
 
 1. The component requests a challenge with `scene`, `locale` and environment
    signals. The server may instead answer `ALLOW` with a ticket (silent pass);
@@ -328,10 +318,17 @@ users get the same interactions with animations collapsed. See
 `timezone`, `hardwareConcurrency`, `deviceMemory`, `touchPoints`, `screen { w, h }`,
 `viewport { w, h }`, `devicePixelRatio` and `cookieEnabled` when the browser
 exposes them. `telemetryLevel="minimal"` sends only `webdriver`, `language` and
-`timezone`. The same signal shape is also included in the challenge request.
+`timezone`. In `full` mode only, `signals` may also include `automationHints`: a
+short list of fixed helper categories (`playwright`, `webdriver-globals`,
+`chromedriver-globals`, `phantom-nightmare`) detected from a bounded set of
+browser global helper names; raw values and property contents are never read.
+These hints are optional, forgeable and may be absent for stealth or OS-level
+automation; they are a supplemental risk hint, not proof that a visitor is a
+bot. `minimal` mode omits `automationHints`. The same signal shape is also
+included in the challenge request.
 
 The SDK reads only the values listed above (from `navigator`, `screen`, `window`,
-`Intl` and `performance`). It does **not** read form fields, input values, page
+the fixed automation-helper presence check, `Intl` and `performance`). It does **not** read form fields, input values, page
 text, storage contents, cookies or any third-party state, and it makes no calls
 to analytics, fonts, CDNs or other origins. Requests go only to `apiBase`.
 Challenge images are data URLs returned by that server. `headers` exists for
@@ -491,16 +488,16 @@ and custom integrations; [docs/API.md](docs/API.md) lists every export.
 
 ```bash
 npm ci
-npm test             # 75 tests in 6 files (Vitest, Node environment)
+npm test             # 76 tests in 6 files (Vitest, Node environment)
 npm run typecheck    # vue-tsc --noEmit
 npm run build        # typecheck + ESM/UMD + declarations + CSS + dist check
 npm run check:dist   # verify the built package shape
 npm pack             # runs prepack -> build, then writes kestrel-vue3-1.0.0.tgz
 ```
 
-The current suite has 75 passing tests: protocol and client (19), utils (17),
+The current suite has 76 passing tests: protocol and client (19), utils (17),
 internationalization (12), template audit (12), telemetry (10) and request
-building (5). Verified locally with Node 24.16.0. The CI workflow runs `npm ci`,
+  building (5), telemetry (11, including the `automationHints` case). Verified locally with Node 24.16.0. The CI workflow runs `npm ci`,
 `npm test`, `npm run typecheck`, `npm run build` and `npm pack` on Node 20.x,
 22.x and 24.x. Browser end-to-end tests and server tests are not part of this
 repository; the protocol and telemetry tests here are unit tests.
@@ -512,28 +509,10 @@ dependency used by the example.
 
 ## Repository layout
 
-```text
-.github/             CI, issue forms and the pull-request template
-docs/                English developer guides
-docs/zh-CN/          Chinese mirrors of the guides
-docs/screenshots/    English (en/) and Chinese (zh-CN/) widget screenshots
-examples/            vue-quickstart and its bilingual README
-src/                 Vue components, protocol, client, i18n, telemetry, styles
-tests/               Vitest unit tests
-scripts/             built-output checks
-package.json         package metadata, scripts and exports
-vite.config.ts       ESM + UMD library build and Vitest configuration
-tsconfig*.json       strict TypeScript configuration
-README.md            this file
-README.zh-CN.md      Chinese README
-CHANGELOG.md         release notes
-CONTRIBUTING.md      contribution workflow
-SECURITY.md          private vulnerability reporting
-SUPPORT.md           where to get help
-CODE_OF_CONDUCT.md   community expectations
-NOTICE               trademark and bundled-asset notes
-LICENSE              Apache License 2.0
-```
+![Kestrel Vue 3 SDK repository layout: source and tests, docs and examples, package/build configuration, entry READMEs, community/security policies, license and notices](docs/diagrams/en/sdk-repository-map.png)
+
+The SDK is Apache-2.0 and client-only. The Kestrel server, admin console, risk
+engine and commercial docs are separate and are not part of this repository.
 
 ## Documentation
 

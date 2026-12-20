@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildTelemetry,
   collectSignals,
@@ -107,6 +107,26 @@ describe('collectSignals', () => {
     expect(typeof signals.language).toBe('string');
     expect(typeof signals.timezone).toBe('string');
     expect(typeof signals.platform).toBe('string');
+  });
+
+  it('reports only fixed automation hint names when browser helpers are present', () => {
+    vi.stubGlobal('window', {
+      __playwright__binding__: () => 'secret-page-value',
+      __webdriver_evaluate: () => 'x',
+      cdc_adoQpoasnfa76pfcZLmcfl_Array: [],
+    });
+    try {
+      const signals = collectSignals('full');
+      expect(signals.automationHints).toEqual([
+        'playwright',
+        'webdriver-globals',
+        'chromedriver-globals',
+      ]);
+      const minimal = collectSignals('minimal');
+      expect(minimal.automationHints).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

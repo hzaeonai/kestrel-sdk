@@ -33,7 +33,7 @@ npm run check:dist
 npm pack
 ```
 
-- `npm test` runs Vitest in a Node environment (currently 75 tests in 6 files).
+- `npm test` runs Vitest in a Node environment (currently 76 tests in 6 files).
 - `npm run typecheck` runs `vue-tsc --noEmit`.
 - `npm run build` runs the type check, the Vite library build, the declaration
   build and the `check-dist.mjs` check.

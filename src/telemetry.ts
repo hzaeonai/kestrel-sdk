@@ -97,8 +97,47 @@ export function collectSignals(level: TelemetryLevel = 'full'): ClientSignals {
   if (typeof nav?.cookieEnabled === 'boolean') {
     signals.cookieEnabled = nav.cookieEnabled;
   }
+  if (win) {
+    const hints = collectAutomationHints(win);
+    if (hints.length > 0) {
+      signals.automationHints = hints;
+    }
+  }
 
   return signals;
+}
+
+/**
+ * Observe a small, fixed set of well-known automation helpers without reading
+ * forms, storage, page text or arbitrary values. Returns stable category names
+ * (never raw property values) and is deliberately optional: regular browsers,
+ * privacy extensions and stealth-patched automation may expose none of these.
+ */
+function collectAutomationHints(win: Window): string[] {
+  const hints: string[] = [];
+  try {
+    const scope = win as unknown as Record<string, unknown>;
+    if (scope.__playwright__binding__ || scope.__pw_manual || scope.__playwright__) {
+      hints.push('playwright');
+    }
+    if (
+      scope.__webdriver_evaluate ||
+      scope.__selenium_unwrapped ||
+      scope.__fxdriver_evaluate ||
+      scope.__driver_evaluate
+    ) {
+      hints.push('webdriver-globals');
+    }
+    if (scope.callPhantom || scope._phantom || scope.__nightmare) {
+      hints.push('phantom-nightmare');
+    }
+    if (Object.keys(scope).some((key) => key.startsWith('cdc_adoQpoasnfa76pfcZLmcfl_'))) {
+      hints.push('chromedriver-globals');
+    }
+  } catch {
+    // Restricted browsing contexts can reject property inspection; send no hint.
+  }
+  return hints.slice(0, 8);
 }
 
 /**

@@ -118,10 +118,15 @@ server policy.
 | `viewport` | `{ w, h }` from `window.innerWidth` / `window.innerHeight` | no |
 | `devicePixelRatio` | `window.devicePixelRatio`, number when finite | no |
 | `cookieEnabled` | `navigator.cookieEnabled`, boolean | no |
+| `automationHints` | optional bounded list of fixed categories (`playwright`, `webdriver-globals`, `chromedriver-globals`, `phantom-nightmare`) detected from known browser global helper names; raw values are never read | no |
 
 `telemetryLevel="minimal"` keeps only `webdriver`, `language` and `timezone`.
-The SDK does not read form fields, page text, storage or cookies. Signals are
-attacker-controlled risk features, never authentication.
+`automationHints` appears only in `full` mode and only when a known helper is
+present. These hints are optional, forgeable and may be absent for stealth or
+OS-level computer-use automation; the server may add +30 `AUTOMATION_HINT`
+without blocking on that hint alone. The SDK does not read form fields, page
+text, storage or cookies. Signals are attacker-controlled risk features, never
+authentication.
 
 ### Challenge response (`decision: "CHALLENGE"`)
 

@@ -99,8 +99,9 @@ SDK 会省略可选字段，而不是发送 `null`。
 | `viewport` | `window.innerWidth` / `window.innerHeight` 组成的 `{ w, h }` | 否 |
 | `devicePixelRatio` | `window.devicePixelRatio`，为有限数值时发送 | 否 |
 | `cookieEnabled` | `navigator.cookieEnabled`，布尔值 | 否 |
+| `automationHints` | 可选的有界固定类别列表（`playwright`、`webdriver-globals`、`chromedriver-globals`、`phantom-nightmare`），仅根据已知浏览器全局辅助对象名称判断，从不读取原始值 | 否 |
 
-`telemetryLevel="minimal"` 只保留 `webdriver`、`language` 与 `timezone`。SDK 不读取表单字段、页面文本、存储内容或 Cookie。信号是可能被伪造的风险特征，不是身份凭据。
+`telemetryLevel="minimal"` 只保留 `webdriver`、`language` 与 `timezone`。`automationHints` 只出现在 `full` 模式且存在已知辅助对象时。该提示可选、可伪造，隐身脚本或操作系统级 computer-use 自动化可能完全没有这些特征；服务端可因此加 30 分 `AUTOMATION_HINT`，但不会只凭该提示阻断。SDK 不读取表单字段、页面文本、存储内容或 Cookie。信号是可能被伪造的风险特征，不是身份凭据。
 
 ### 题目响应（`decision: "CHALLENGE"`）
 

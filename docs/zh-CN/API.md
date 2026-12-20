@@ -325,6 +325,8 @@ interface ClientSignals {
   viewport?: { w: number; h: number };
   devicePixelRatio?: number;
   cookieEnabled?: boolean;
+  /** 仅 full 遥测可选的固定自动化辅助对象类别；从不包含原始值。 */
+  automationHints?: string[];
 }
 
 interface ClientDescriptor {

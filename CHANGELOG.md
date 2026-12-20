@@ -28,7 +28,7 @@ _Updated 2026-12-19._
 
 ### Verification
 
-- 75 unit tests in 6 files, `typecheck`, `build` and `pack` pass
+- 76 unit tests in 6 files, `typecheck`, `build` and `pack` pass
   with the final sources; the bundled widget screenshots are regenerated.
 
 ## 1.0.0
@@ -73,7 +73,7 @@ package version `1.0.0`, Apache-2.0.
 - English and Chinese developer documentation, a Vite + Vue quickstart example,
   issue forms, a pull-request template, and a CI workflow covering Node 20.x,
   22.x and 24.x.
-- Unit test suite: 75 tests across 6 files covering protocol and client
+- Unit test suite: 76 tests across 6 files covering protocol and client
   behavior, request construction, telemetry, utilities, localization and
   template audits.
 

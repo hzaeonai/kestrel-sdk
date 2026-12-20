@@ -173,7 +173,7 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### SDK 会发送哪些遥测？
 
-出题请求携带 `client.signals`；校验请求携带一个 `track.v1` 对象。`full` 模式下，浏览器提供时这些环境信号可以包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen`、`viewport`、`devicePixelRatio` 与 `cookieEnabled`。行为字段包括 `durationMs`、最多 256 个相对指针采样、最近 32 个点击采样，以及本次作答规范化后的 `locale`。所有数据只发送到 `apiBase`。SDK 不读取表单值、页面文本、存储内容或 Cookie，也不会发起第三方或分析请求。`telemetryLevel="minimal"` 会把信号限制为 `webdriver`、`language` 与 `timezone`。完整字段与限制见 [PROTOCOL.md](PROTOCOL.md#遥测trackv1) 与 [README.zh-CN.md](../../README.zh-CN.md#遥测与隐私)。
+出题请求携带 `client.signals`；校验请求携带一个 `track.v1` 对象。`full` 模式下，浏览器提供时这些环境信号可以包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen`、`viewport`、`devicePixelRatio` 与 `cookieEnabled`。仅 `full` 模式还可能在 `automationHints` 中附带固定类别列表（`playwright`、`webdriver-globals`、`chromedriver-globals`、`phantom-nightmare`），来自对一组有界浏览器全局辅助对象名称的存在性检查，不读取原始值；它可选且可伪造，不能证明是机器人。行为字段包括 `durationMs`、最多 256 个相对指针采样、最近 32 个点击采样，以及本次作答规范化后的 `locale`。所有数据只发送到 `apiBase`。SDK 不读取表单值、页面文本、存储内容或 Cookie，也不会发起第三方或分析请求。`telemetryLevel="minimal"` 会把信号限制为 `webdriver`、`language` 与 `timezone`。完整字段与限制见 [PROTOCOL.md](PROTOCOL.md#遥测trackv1) 与 [README.zh-CN.md](../../README.zh-CN.md#遥测与隐私)。
 
 ### 可以关闭遥测吗？
 
@@ -195,7 +195,7 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### 测试与浏览器支持情况如何？
 
-仓库包含 6 个文件共 75 项单元测试（Vitest，Node 环境）：协议与客户端、请求构造、遥测、工具函数、国际化与模板审计。不包含浏览器端到端测试或自动化无障碍审计。CI 工作流运行在 Node 20.x、22.x、24.x 上；当前构建已在 Node 24.16.0 下本地验证。浏览器目标为支持 Pointer Events、AbortController 与 fetch 的现代常青浏览器，见 [README.zh-CN.md](../../README.zh-CN.md#浏览器支持与-ssr)。
+仓库包含 6 个文件共 76 项单元测试（Vitest，Node 环境）：协议与客户端、请求构造、遥测（11 项，含 `automationHints` 用例）、工具函数、国际化与模板审计。不包含浏览器端到端测试或自动化无障碍审计。CI 工作流运行在 Node 20.x、22.x、24.x 上；当前构建已在 Node 24.16.0 与 Linux Node 22 下本地验证。浏览器目标为支持 Pointer Events、AbortController 与 fetch 的现代常青浏览器，见 [README.zh-CN.md](../../README.zh-CN.md#浏览器支持与-ssr)。
 
 ### 发现安全问题该去哪里报告？
 

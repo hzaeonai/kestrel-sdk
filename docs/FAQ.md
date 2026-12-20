@@ -291,7 +291,12 @@ The challenge request carries `client.signals`; the verify request carries a
 `track.v1` object. In `full` mode those environment signals can include
 `webdriver`, `languages`, `language`, `platform`, `timezone`,
 `hardwareConcurrency`, `deviceMemory`, `touchPoints`, `screen`, `viewport`,
-`devicePixelRatio` and `cookieEnabled`, when the browser exposes them. The
+`devicePixelRatio` and `cookieEnabled`, when the browser exposes them. In
+`full` mode only, `automationHints` may list fixed helper categories
+(`playwright`, `webdriver-globals`, `chromedriver-globals`,
+`phantom-nightmare`) from a bounded presence check of browser global names; no
+raw values are read. These hints are optional and forgeable, not proof of a
+bot. The
 behavioural fields are `durationMs`, up to 256 relative pointer samples and the
 latest 32 click samples, plus the normalized attempt `locale`. All of it is sent
 only to `apiBase`. The SDK does not read form values, page text, storage
@@ -343,7 +348,7 @@ your backend, and never log it.
 
 ### What is the test and browser support status?
 
-The repository has 75 unit tests in 6 files (Vitest, Node environment): protocol
+The repository has 76 unit tests in 6 files (Vitest, Node environment): protocol
 and client, request building, telemetry, utilities, i18n and template audits. It
 does not contain browser end-to-end tests or an automated accessibility audit.
 The CI workflow runs on Node 20.x, 22.x and 24.x; the current build was verified

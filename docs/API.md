@@ -369,6 +369,8 @@ interface ClientSignals {
   viewport?: { w: number; h: number };
   devicePixelRatio?: number;
   cookieEnabled?: boolean;
+  /** Optional fixed automation-helper categories observed in full telemetry; never raw values. */
+  automationHints?: string[];
 }
 
 interface ClientDescriptor {
