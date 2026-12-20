@@ -21,6 +21,7 @@ const copy = {
     signingIn: '正在登录…',
     needTicket: '请先完成安全验证。',
     needCredentials: '请输入用户名和密码。',
+    wrongPassword: '密码错误，请重试。',
     failed: '登录失败，请重新完成安全验证后再试。',
     success: '登录成功。',
     switchLanguage: 'English',
@@ -38,6 +39,7 @@ const copy = {
     signingIn: 'Signing in…',
     needTicket: 'Complete the security check first.',
     needCredentials: 'Enter your username and password.',
+    wrongPassword: 'Incorrect password. Please try again.',
     failed: 'Sign-in failed. Complete the security check again and retry.',
     success: 'Signed in successfully.',
     switchLanguage: '中文',
@@ -51,6 +53,7 @@ const text = computed(() => copy[locale.value]);
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
 const password = ref('');
+const passwordInput = ref<HTMLInputElement | null>(null);
 const ticket = ref('');
 const message = ref('');
 const messageTone = ref<'neutral' | 'error' | 'success'>('neutral');
@@ -115,8 +118,20 @@ async function signIn() {
     });
 
     if (!response.ok) {
-      // Your backend consumes the ticket before it checks the password, so a
-      // failed login also spends it. Drop it and request a fresh challenge.
+      // A final 401 may keep the same ticket when the server reports remaining
+      // retry budget in the response header. Keep it and focus the password.
+      if (response.status === 401) {
+        const raw = response.headers.get('X-Kestrel-Ticket-Retry-Remaining');
+        const remaining = raw === null ? 0 : Number(raw);
+        if (Number.isFinite(remaining) && remaining > 0) {
+          message.value = text.value.wrongPassword;
+          messageTone.value = 'error';
+          passwordInput.value?.focus();
+          return;
+        }
+      }
+      // A 0/missing budget, 403, any other failure or an ambiguous result means
+      // the ticket is spent or rejected. Drop it and request a fresh challenge.
       await resetVerification();
       message.value = text.value.failed;
       messageTone.value = 'error';
@@ -175,6 +190,7 @@ async function signIn() {
           <label for="quickstart-password">{{ text.password }}</label>
           <input
             id="quickstart-password"
+            ref="passwordInput"
             v-model="password"
             type="password"
             name="password"

@@ -21,8 +21,10 @@ SDK 发送请求时使用：
 
 - `POST`，并带有 `Accept: application/json` 与 `Content-Type: application/json`；
 - `credentials: 'same-origin'` 与 `cache: 'no-store'`；
-- 15 秒的 `AbortController` 超时；
+- 由组件的 `requestTimeoutMs` 决定的 `AbortController` 超时（默认 `30000` 毫秒；合法有限值为 `1000..120000`，非法值回退 `30000`）；
 - 跨源请求不会携带 Cookie（仅同源凭据）；如需认证，请由后端通过 `headers` 提供显式 `Authorization` 请求头。
+
+超时是客户端行为，不改变任何协议字段或服务端自己的限制。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 且省略 `timeoutMs` 时，仍默认 `15000` 毫秒。
 
 Kestrel 服务端会为出题、校验与错误响应标记 `Cache-Control: no-store`、`Pragma: no-cache` 与 `X-Content-Type-Options: nosniff`。成功响应使用 HTTP 200；错误使用[错误与状态码](#错误与状态码)中列出的 HTTP 状态。
 
@@ -103,6 +105,8 @@ SDK 会省略可选字段，而不是发送 `null`。
 
 `telemetryLevel="minimal"` 只保留 `webdriver`、`language` 与 `timezone`。`automationHints` 只出现在 `full` 模式且存在已知辅助对象时。该提示可选、可伪造，隐身脚本或操作系统级 computer-use 自动化可能完全没有这些特征；服务端可因此加 30 分 `AUTOMATION_HINT`，但不会只凭该提示阻断。SDK 不读取表单字段、页面文本、存储内容或 Cookie。信号是可能被伪造的风险特征，不是身份凭据。
 
+`telemetryLevel="off"` 时，`collectSignals('off')` 不读取 `navigator`、`screen`、`window` 或 `Intl`，直接返回 `{}`。出题请求因此包含 `client.signals: {}`，不带 `automationHints`，并用固定占位 `client.timezone: "UTC"` 保持必填信封完整；`client.language` 仍是规范化语言。此模式无法上报 `webdriver` 或自动化辅助提示。出题请求从不包含 `privacyMode` 标记（它只出现在下文的校验遥测中）。
+
 ### 题目响应（`decision: "CHALLENGE"`）
 
 成功响应为 HTTP 200。题目响应的结构如下：
@@ -143,7 +147,7 @@ SDK 会省略可选字段，而不是发送 `null`。
 | `prompt` | 对象 | `{ key, text }`，可带 `params`。`text` 已按请求语言本地化，是展示给用户的题目说明。 |
 | `interaction` | 字符串 | `slide`、`click`、`sequence-click`、`rotate`、`pair-click`、`number` 之一，必须按下文规则与 `type` 匹配。 |
 | `canvas` | 对象 | 题目的逻辑 `{ width, height }`。内置题型使用 360×240 逻辑单位；SDK 按宽高比缩放。不要写死尺寸。 |
-| `images` | 对象 | 服务端生成的 data URL：始终有 `background`，滑块还有 `piece`，旋转还有 `inner`。 |
+| `images` | 对象 | 服务端生成的内嵌位图 data URL：始终有 `background`，滑块还有 `piece`，旋转还有 `inner`。每个存在的值都必须通过下文[SDK 侧的响应校验](#sdk-侧的响应校验)中的严格图片白名单。 |
 | `params` | 对象 | 按题型变化的渲染提示，见下方六种结构。 |
 | `expiresIn` | 数值 | 题目有效期（秒）。SDK 据此开始倒计时；字段缺失或非正数时按 60 秒处理。 |
 
@@ -325,8 +329,15 @@ SDK 会省略可选字段，而不是发送 `null`。
 - `rotate` 必须有 `images.background`、`images.inner`，且 `params.diameter` 为 `80..280` 的有限数值。
 - `pair-click` 必须有 `images.background`；`maxClicks` 规范化为 2。
 - `number` 必须有 `images.background`；`maxValue` 缺失时按 8 处理，并限制在 `1..10`。
-- 遇到未知题型或交互时，SDK 会拒绝而不是猜测；未知的额外字段会被忽略。`images.inner` 仅在非空时保留。
+- 遇到未知题型或交互时，SDK 会拒绝而不是猜测；未知的额外字段会被忽略。
 - `expiresIn` 缺失或非正数时，题目回退为 60 秒，`ALLOW` / `PASS` 回退为 120 秒。
+
+图片白名单（每张图片的 data URL 最多 `MAX_IMAGE_DATA_URL_LENGTH = 2_000_000` 个字符）：
+
+- 只接受小写前缀 `data:image/png;base64,`、`data:image/jpeg;base64,`、`data:image/jpg;base64,` 与 `data:image/webp;base64,`。`image/jpg` 会规范化为 `image/jpeg`；SDK 根据规范前缀与已校验载荷重新构造返回值。
+- Base64 载荷必须非空，使用标准字母表，仅允许位置正确的尾部填充，长度可被四整除，且未使用的尾部位为规范零值。空白、NUL 及其他控制字符都会被拒绝。
+- `http(s)://` 与协议相对 URL、`javascript:`、SVG/HTML data URL、`data:text` 及其他 MIME 类型、畸形或空载荷，以及超过 2,000,000 字符的值都会被拒绝；计数包含前缀与载荷。
+- `images.background` 始终必填。可选的 `piece` 与 `inner` 可以省略或为 `null`；其他任何存在的值都必须通过同一校验（空字符串不行）。非法图片抛出通用 `KESTREL_BAD_RESPONSE`（`transport: true`），不回显原字符串。SDK 的每个 `<img :src>` 都只绑定已校验的 `images` 条目，也从不通过 `v-html` 渲染响应字段。
 
 ## 2. 校验答案
 
@@ -398,20 +409,37 @@ SDK 为每次提交构造如下 `telemetry`：
 | 字段 | 含义 |
 |---|---|
 | `schema` | 固定为 `"track.v1"`。 |
-| `durationMs` | 从第一次交互到提交的毫秒数，使用单调时钟（可用时用 `performance.now()`，否则用 `Date.now()`）测量，取整且不为负。没有记录到交互时为 `0`。 |
+| `privacyMode` | 可选，仅在 `telemetryLevel="off"` 时出现，值为字面量 `"off"`。`full` 与 `minimal` 载荷不包含。这个由客户端提供的标记告诉服务端：空的行为字段是显式隐私退出；校验仍会检查答案、限流、许可及其他风险信号。该标记可被伪造，不是身份认证。 |
+| `durationMs` | 从第一次交互到提交的毫秒数，使用单调时钟（可用时用 `performance.now()`，否则用 `Date.now()`）测量，取整且不为负。只有在没有记录到交互或遥测为 `off` 时才为 `0`；一旦单调时钟下的交互开始，立即用键盘提交也至少报告 `1` 毫秒。 |
 | `pointer` | `{ x, y, t }` 数组：`x`、`y` 是相对画布并限制在 `0..1` 的坐标；`t` 是距第一次交互的毫秒数。均匀抽稀到最多 **256** 个点，保留首尾。 |
 | `clicks` | `{ x, y, t, n }` 数组：相对 `0..1` 坐标、时间戳，以及本次尝试内从 1 开始的点击序号。只保留最近 **32** 条。 |
-| `signals` | 与出题请求相同的 `ClientSignals` 对象，在提交时按同一 `telemetryLevel` 重新采集。 |
+| `signals` | 与出题请求相同结构的 `ClientSignals` 对象；`full`/`minimal` 在提交时重新采集，`off` 为 `{}`（不读取环境 API）。 |
 | `locale` | 本次作答规范化后的界面语言（`zh-CN` 或 `en-US`）。 |
 
-`telemetryLevel="minimal"` 会在两次请求中把 `signals` 改为 `{ webdriver, language, timezone }`。精简模式仍会采集并发送指针与点击采样；SDK 没有可以关闭行为采样的属性。
+`telemetryLevel="off"` 会生成下面这个协议合法的退出信封，不读取时钟、不缓存采样，也不调用 `collectSignals`：
+
+```json
+{
+  "schema": "track.v1",
+  "privacyMode": "off",
+  "durationMs": 0,
+  "pointer": [],
+  "clicks": [],
+  "signals": {},
+  "locale": "zh-CN"
+}
+```
+
+这个标记是隐私选择，不是认证绕过：答案正确性、限流、许可与主机校验、场景绑定及其他风险信号仍然适用。由于 `off` 不读取环境信号，也不发送行为采样，它同样无法向评分上报 `webdriver` 或 `automationHints`。客户端可以伪造该标记；它只会减少服务端可用的行为证据。
+
+`telemetryLevel="minimal"` 会在两次请求中把 `signals` 改为 `{ webdriver, language, timezone }`。精简模式仍会采集并发送指针与点击采样；只有 `off` 会关闭行为采样。
 
 行为说明：
 
 - 旋转拖动会记录相对整个画布的指针采样。
-- 配对与顺序点选会记录点击采样；在同一次题目尝试中，即使点了“清除”，`n` 仍继续递增。换新题会重置轨迹与计数器。数字键盘提交不记录指针或点击采样，因此空数组加很小的 `durationMs` 是合法的。
+- 点选、顺序、配对与数字键盘都会记录点击采样；在同一次题目尝试中，即使点了“清除”，`n` 仍继续递增。换新题会重置轨迹与计数器。`SHAPE_COUNT` 中，真实按键与 Enter/Space 激活都会在提交前发出一次点击采样；键盘激活取被激活按键的中心（而不是合成的 `0,0` 坐标），所以单次按键也带有一次点击和正的 `durationMs`。指针活动还会记录相对题目根节点的指针采样。`off` 模式下这些缓冲区和时钟都保持为空或不被使用。
 - 第一次交互才开始计时，仅仅加载题目不计时。
-- 信号来自浏览器，可能被伪造。它们是风险特征，不是身份凭据。
+- 信号与遥测（包括 `privacyMode`）来自浏览器，可能被伪造。它们是风险特征，不是身份凭据。
 - SDK 从不读取表单值、输入文本、页面内容、存储内容或第三方状态。它只把上述字段发送到 `apiBase`。
 
 服务端校验：Kestrel 1.0 会拒绝超过 1024 个指针条目、超过 32 个点击条目或超过 128 个 `signals` 键的载荷（SDK 保持在 256 / 32 以内）。答案向量另外限制为最多 8 个点。超限或格式错误的遥测返回 `400 KESTREL_BAD_REQUEST`。SDK 读取与不读取的内容见 [隐私说明](../../README.zh-CN.md#遥测与隐私)。
@@ -464,9 +492,9 @@ HTTP 200：
 | 错误码 | 来源 | SDK 行为 |
 |---|---|---|
 | `KESTREL_NETWORK_ERROR` | `fetch` 在收到响应前失败 | `error` 事件，显示重试按钮 |
-| `KESTREL_TIMEOUT` | 15 秒请求超时 | `error` 事件，显示重试按钮 |
+| `KESTREL_TIMEOUT` | 配置的请求超时（组件默认 30,000 毫秒；直接调用辅助函数默认 15,000 毫秒） | `error` 事件，显示重试按钮 |
 | `KESTREL_ABORTED` | 新的加载、配置变化或卸载取消了请求 | 忽略，不触发事件 |
-| `KESTREL_BAD_RESPONSE` | 2xx 但非 JSON，或响应结构格式错误 | `error` 事件，显示重试按钮 |
+| `KESTREL_BAD_RESPONSE` | 2xx 但非 JSON、响应结构格式错误，或图片未通过白名单 | `error` 事件，显示重试按钮 |
 | `KESTREL_UNKNOWN` | 意外的客户端异常 | `error` 事件，显示重试按钮 |
 | `HTTP_<status>` | 非 2xx 响应且没有可用 `code` | `failed` 事件，显示重试按钮 |
 
@@ -480,10 +508,11 @@ HTTP 200：
 
 1. 通过 HTTPS 把票据发送到自己的后端，例如放在 Kestrel Spring Boot starter 使用的 `X-Kestrel-Ticket` 请求头中。不要把它放进 URL 或日志。
 2. 在校验凭据或执行受保护操作之前，后端通过 Kestrel 服务端的票据校验集成消费票据（`scene` 即为期望的场景）。票据消费是原子操作，只有一个请求能成功。
-3. 票据只能使用一次、有有效期（`expiresIn`），并绑定场景。拿它去访问其他场景不仅会失败，还会销毁它。
-4. 如果后续业务步骤失败（例如密码错误），票据已经被消费。应让浏览器清除自己保存的票据，并在重试前重新获取题目与票据。
-5. 缺少票据返回 `403 KESTREL_REQUIRED`；无效、过期、已使用或场景不匹配的票据返回 `403 KESTREL_INVALID_TICKET`。不要回退到无保护访问。
-6. 为不同的受保护操作使用不同的场景（例如 `login`、`register`、`password-reset`），避免为某个操作签发的票据被挪用到另一个操作。
+3. 票据**默认只能使用一次**、有有效期（`expiresIn`），并绑定场景。拿它去访问其他场景不仅会失败，还会销毁它。`KestrelVerifier.verifyTicket` 始终严格单次。
+4. 服务端集成可以显式开启有限的重试预算。Kestrel Spring Boot starter 的 `@KestrelProtected` 默认 `retryableAttempts=1`；示例登录配置为 `3`。显式 `N` 表示同一张票据最多授权 `N` 次受保护请求（包含第一次）。只有**最终 HTTP 401**、票据未过期且还有预算时才恢复同一票据。2xx、其他任何最终状态（包括 `403`、`429` 与 `5xx`）、票据过期、场景不匹配或预算耗尽都不会恢复。不要把这种有限预算说成无限重试。
+5. 消费票据后，starter 返回 `X-Kestrel-Ticket-Retry-Remaining`：`N=3` 时依次为 `2`、`1`、`0`；默认/单次路径返回 `0`。请在**你自己后端**的登录响应中读取这个头。最终 401 且值 `> 0` 表示保留同一票据并聚焦密码框；值为 `0`、响应头缺失或无法读取、任何 403（`KESTREL_INVALID_TICKET`、`KESTREL_REQUIRED`）、其他失败、票据过期或网络结果不确定时，清除票据并在重试前调用 `reset()`。跨域时后端必须发送 `Access-Control-Expose-Headers: X-Kestrel-Ticket-Retry-Remaining`；这个头只是信息，最终由服务端状态决定。账号/IP 限流、失败计数与锁定仍然必需，401 只表示凭据错误，绝不能用于限流、会话过期或服务故障。
+6. 缺少票据返回 `403 KESTREL_REQUIRED`；无效、过期、已使用或场景不匹配的票据返回 `403 KESTREL_INVALID_TICKET`。不要回退到无保护访问。
+7. 为不同的受保护操作使用不同的场景（例如 `login`、`register`、`password-reset`），避免为某个操作签发的票据被挪用到另一个操作。
 
 与框架无关的示意 —— `consumeKestrelTicket` 代表你所接入的 Kestrel 服务端票据校验调用，不是本 SDK 暴露的 HTTP 接口：
 
@@ -492,7 +521,7 @@ HTTP 200：
 app.post('/api/login', async (req, res) => {
   const ticket = req.header('X-Kestrel-Ticket');
 
-  // 1. 先消费。即使密码错误，也不能让票据被再次使用。
+  // 1. 先消费。这份示意使用严格单次默认值；starter 的显式有限预算配置在注解上。
   const verified = await consumeKestrelTicket(ticket, 'login');
   if (!verified) {
     return res.status(403).json({ code: 'KESTREL_INVALID_TICKET' });
@@ -510,6 +539,7 @@ app.post('/api/login', async (req, res) => {
 ```
 
 Kestrel 服务端也会通过自己的 Spring MVC 集成保护业务接口；具体 API 请查阅随许可证提供的 Kestrel 服务端文档。本页的协议级契约与具体框架选择无关。
+SDK 协议本身只签发票据；票据消费与可选的有限票据重试属于后端/starter 语义，不是客户端自行定义的字段。
 
 ## 4. 示例流程
 
@@ -642,15 +672,15 @@ if (challenge.decision === 'ALLOW') {
 
 | 关注点 | Kestrel 服务端 | Vue SDK |
 |---|---|---|
-| 题目生成与图片内容 | 生成并返回 data URL | 渲染收到的载荷 |
+| 题目生成与图片内容 | 生成并返回内嵌位图 data URL | 只接受通过图片白名单的 PNG/JPEG/WebP Base64 data URL；拒绝其他 URL 与畸形载荷 |
 | 答案正确性、容差、命中判定 | 判定 `PASS` / `MISMATCH` | 序列化并提交归一化答案 |
 | 题目有效期与一次性 | 让存储的题目过期并消费它 | 倒计时；过期后自动换题；不复用 `challengeId` |
 | 风险判定、静默放行与阻断 | 决定 `ALLOW`、`CHALLENGE` 或阻断 | 渲染结果；不会对阻断自动循环 |
 | 限流 | 按客户端执行限制并返回 `Retry-After` | 显示错误；提供手动重试 |
 | 许可证与主机校验 | 强制执行 | 显示本地化提示 |
-| 票据签发、有效期、场景绑定与消费 | 签发并原子消费；保护业务接口 | 把票据交付给前端；从不校验它 |
-| 遥测限制与载荷校验 | 重新校验并拒绝格式错误或超限的数据 | 限制为 256 个指针点 / 32 个点击；规范化信号 |
-| 传输安全 | no-store 响应头与 JSON 错误体 | 超时、取消、epoch 校验与响应结构校验 |
+| 票据签发、有效期、场景绑定与消费 | 签发、保护业务接口并默认严格消费；starter 可允许显式有界重试预算 | 把票据交付给前端；读取后端的重试响应头来清理本地状态；从不校验票据 |
+| 遥测限制与载荷校验 | 重新校验并拒绝格式错误或超限的数据；识别顶层 `privacyMode: "off"` | 限制为 256 个指针点 / 32 个点击；规范化信号；只在 `off` 时发送退出标记 |
+| 传输安全 | no-store 响应头与 JSON 错误体 | 可配的客户端超时、取消、epoch 校验、响应结构与图片白名单校验 |
 | 组件文案本地化 | 本地化题面与诊断消息 | 按错误码本地化所有组件文案与错误提示 |
 | 无障碍与界面状态 | 不适用 | 键盘、ARIA、焦点管理、减少动态效果、重试/自动换题 |
 

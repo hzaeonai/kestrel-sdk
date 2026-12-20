@@ -2,7 +2,7 @@
 
 [English](../API.md) | **简体中文**
 
-本参考覆盖 `@kestrel/vue3` v1.0.0 的全部公开接口：组件、属性、事件、暴露的方法、状态、协议类型、纯函数与无障碍行为。线上的 HTTP 端点、JSON 结构与错误状态见 [PROTOCOL.md](PROTOCOL.md)。接入示例见 [INTEGRATION.md](INTEGRATION.md)。
+本参考覆盖 `@kestrel/vue3` v1.0.0 的全部公开接口：组件、属性、事件、暴露的方法、状态、协议类型、纯函数与无障碍行为。线上的 HTTP 端点、JSON 结构与错误状态见 [PROTOCOL.md](PROTOCOL.md)。接入示例见 [INTEGRATION.md](INTEGRATION.md) 与 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 导入与导出
 
@@ -28,8 +28,14 @@ import '@kestrel/vue3/style.css';
 | `API_VERSION` | `"1.0"` |
 | `DEFAULT_LOCALE` | `"zh-CN"` |
 | `REQUEST_TIMEOUT_MS` | `15000` |
+| `DEFAULT_REQUEST_TIMEOUT_MS` | `30000` |
+| `MIN_REQUEST_TIMEOUT_MS` | `1000` |
+| `MAX_REQUEST_TIMEOUT_MS` | `120000` |
+| `TELEMETRY_LEVELS` | `['full', 'minimal', 'off']` |
+| `OFF_TELEMETRY_TIMEZONE` | `"UTC"` |
 | `MAX_TRACK_POINTS` | `256` |
 | `MAX_TRACK_CLICKS` | `32` |
+| `MAX_IMAGE_DATA_URL_LENGTH` | 每张图片 data URL 最多 `2000000` 个字符 |
 | `CHALLENGE_TYPES` | `['SLIDER', 'ICON_PICK', 'SOLID_PICK', 'ROTATE', 'ICON_PAIR', 'SHAPE_COUNT']` |
 | `INTERACTION_KINDS` | `['slide', 'click', 'sequence-click', 'rotate', 'pair-click', 'number']` |
 | `ANSWER_KINDS` | `['slide', 'click', 'sequence-click', 'rotate', 'number']` |
@@ -57,6 +63,7 @@ interface KestrelCaptchaProps {
   preferredType?: ChallengeType;
   preferredRecipe?: string;
   telemetryLevel?: TelemetryLevel;
+  requestTimeoutMs?: number;
   autoLoad?: boolean;
   headers?: Record<string, string>;
 }
@@ -74,7 +81,8 @@ interface KestrelCaptchaProps {
 | `appearance` | `'light' \| 'dark'` | `'light'` | 通过 `data-appearance` 选择令牌集。纯视觉变化，不会重新加载题目。 |
 | `preferredType` | `ChallengeType` | `undefined` | 实验室/测试提示，仅在提供时发送。只有运营方策略允许该场景使用偏好（例如实验室的精确 `demo` 场景）且存在合规配方时，服务端才会考虑；否则忽略。生产登录/业务动作流程不要传。 |
 | `preferredRecipe` | `string` | `undefined` | 实验室/测试用配方提示，仅在提供时发送。场景与资格规则同 `preferredType`；首选配方必须已启用、场景匹配、运行时启用且风险允许。 |
-| `telemetryLevel` | `'full' \| 'minimal'` | `'full'` | `minimal` 会在出题请求与校验遥测中把环境信号限制为 `webdriver`、`language` 与 `timezone`。指针/点击行为采样仍会发送。 |
+| `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` 会在出题请求与校验遥测中把环境信号限制为 `webdriver`、`language` 与 `timezone`，指针与点击采样仍会发送。`off` 不读取环境信号，也不记录指针、点击或时长数据；校验遥测带 `privacyMode: 'off'`、空数组与 `signals: {}`，出题请求使用 `client.signals: {}` 与 `client.timezone: 'UTC'`。 |
+| `requestTimeoutMs` | `number` | `30000` | 每次出题与校验请求的超时。有限数值在闭区间 `1000..120000` 内原样使用；缺失、非数值、非有限或超出范围时回退到 `30000`。它不会改变直接调用 `postJson` / 请求辅助函数且未传 `timeoutMs` 时的 `15000` 毫秒默认值。 |
 | `autoLoad` | `boolean` | `true` | 为 `true` 时，组件在挂载与影响请求的属性变化后自动加载题目。为 `false` 时显示开始按钮；弹窗模式在调用 `open()` 时加载。 |
 | `headers` | `Record<string, string>` | `undefined` | 合并到 SDK 默认请求头（`Accept`、`Content-Type`）之上的自定义请求头，适用于 CSRF 令牌等场景。不要在浏览器端放置密钥。 |
 
@@ -85,7 +93,7 @@ interface KestrelCaptchaProps {
 ```ts
 [
   apiBase, scene, siteKey, theme, locale, preferredType,
-  preferredRecipe, telemetryLevel, autoLoad, headers,
+  preferredRecipe, telemetryLevel, requestTimeoutMs, autoLoad, headers,
 ]
 ```
 
@@ -97,10 +105,11 @@ interface KestrelCaptchaProps {
 
 - `POST`，带 `Accept: application/json`、`Content-Type: application/json`；
 - `credentials: 'same-origin'`；`cache: 'no-store'`；
-- 15 秒的 `AbortController` 超时，并与组件用于取代旧请求的取消控制器组合；
+- 将规范化后的 `requestTimeoutMs`（默认 30,000 毫秒）用于两个端点，并与组件用于取代旧请求的取消控制器组合；
 - 自定义 `headers` 最后合并。
 
 `apiBase` 经过去除首尾空白、移除末尾斜杠的规范化。若 `fetch` 在收到响应前失败，SDK 报告 `KESTREL_NETWORK_ERROR`；超时是 `KESTREL_TIMEOUT`；被中止的请求是 `KESTREL_ABORTED`，组件会忽略它。
+组件属性不会改变协议，也不会改变服务端自己的超时。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 且省略 `timeoutMs` 时，仍使用 `REQUEST_TIMEOUT_MS`（`15000`）。
 
 ## 事件
 
@@ -240,7 +249,7 @@ type InteractionKind = 'slide' | 'click' | 'sequence-click' | 'rotate'
 
 type CaptchaMode = 'inline' | 'modal';
 type CaptchaAppearance = 'light' | 'dark';
-type TelemetryLevel = 'full' | 'minimal';
+type TelemetryLevel = 'full' | 'minimal' | 'off';
 ```
 
 ### 出题请求与响应
@@ -259,6 +268,7 @@ interface ChallengeImages {
   piece?: string;
   inner?: string;
 }
+// 每个存在的值都是通过校验的内嵌 PNG/JPEG/WebP Base64 data URL。
 
 interface SliderChallengeParams {
   pieceTop: number;
@@ -313,11 +323,11 @@ interface VerifySuccessResponse {
 
 ```ts
 interface ClientSignals {
-  webdriver: boolean;
+  webdriver?: boolean;
   languages?: string[];
-  language: string;
+  language?: string;
   platform?: string;
-  timezone: string;
+  timezone?: string;
   hardwareConcurrency?: number;
   deviceMemory?: number;
   touchPoints?: number;
@@ -352,6 +362,8 @@ interface TrackClick { x: number; y: number; t: number; n: number }
 
 interface Telemetry {
   schema: 'track.v1';
+  /** 仅在 telemetryLevel === 'off' 时出现。 */
+  readonly privacyMode?: 'off';
   durationMs: number;
   pointer: TrackPoint[];
   clicks: TrackClick[];
@@ -373,6 +385,8 @@ interface ApiErrorPayload {
   requestId?: string;
 }
 ```
+
+`ClientSignals` 的所有字段都是可选的，因为 `collectSignals('off')` 不读取环境 API，直接返回 `{}`。`full` 与 `minimal` 会填充 [PROTOCOL.md](PROTOCOL.md#客户端信号)中列出的字段；只有 `full` 可能包含可选的 `automationHints` 类别列表。`privacyMode: 'off'` 只出现在 `off` 的校验遥测中，从不出现在 `full`/`minimal` 遥测或出题请求中。它由客户端提供，可被伪造，表示显式退出而非身份认证。
 
 ### 答案
 
@@ -416,7 +430,7 @@ type AnswerKind = CaptchaAnswer['kind'];
 
 `isCaptchaAnswer` 强制要求整数（适用时）、`0..10000` 的归一化坐标、`click` 为 1–2 个点、`sequence-click` 为 1–8 个点、旋转角为 `0..359`、数字值为 `1..10`。`serializeAnswer` 返回分离的普通对象，并对非法输入抛出错误码为 `KESTREL_BAD_REQUEST` 的 `KestrelRequestError`。
 
-全部导出类型名称：`NormalizedPoint`、`RelativePoint`、`TrackPoint`、`TrackClick`、`SlideAnswer`、`ClickAnswer`、`SequenceClickAnswer`、`RotateAnswer`、`NumberAnswer`、`CaptchaAnswer`、`AnswerKind`、`ClientSignals`、`ClientDescriptor`、`ChallengePrompt`、`ChallengeCanvas`、`ChallengeImages`、`SliderChallengeParams`、`ChallengeParams`、`ChallengeData`、`AllowData`、`ChallengeResponse`、`VerifySuccessResponse`、`ChallengeRequest`、`Telemetry`、`VerifyRequest`、`ApiErrorPayload`、`VerifiedEvent`、`FailedEvent`、`CaptchaErrorEvent`、`LoadedEvent`、`CaptchaErrorState`、`KestrelCaptchaState`、`KestrelCaptchaProps`、`KestrelCaptchaExpose`、`PointerSample`、`ClickSample`、`SupportedLocale`、`CaptchaCopy`、`ChallengeRequestOptions`、`PostJsonOptions`、`TelemetryInput`、`RectLike`、`KestrelRequestErrorOptions`。
+全部导出类型名称：`ChallengeType`、`InteractionKind`、`CaptchaStatus`、`CaptchaMode`、`CaptchaAppearance`、`TelemetryLevel`、`NormalizedPoint`、`RelativePoint`、`TrackPoint`、`TrackClick`、`SlideAnswer`、`ClickAnswer`、`SequenceClickAnswer`、`RotateAnswer`、`NumberAnswer`、`CaptchaAnswer`、`AnswerKind`、`ClientSignals`、`ClientDescriptor`、`ChallengePrompt`、`ChallengeCanvas`、`ChallengeImages`、`SliderChallengeParams`、`ChallengeParams`、`ChallengeData`、`AllowData`、`ChallengeResponse`、`VerifySuccessResponse`、`ChallengeRequest`、`Telemetry`、`VerifyRequest`、`ApiErrorPayload`、`VerifiedEvent`、`FailedEvent`、`CaptchaErrorEvent`、`LoadedEvent`、`CaptchaErrorState`、`KestrelCaptchaState`、`KestrelCaptchaProps`、`KestrelCaptchaExpose`、`PointerSample`、`ClickSample`、`SupportedLocale`、`CaptchaCopy`、`ChallengeRequestOptions`、`PostJsonOptions`、`TelemetryInput`、`VerifyTelemetryInput`、`RectLike`、`ClickSampleEventLike` 与 `KestrelRequestErrorOptions`。
 
 ## 函数与辅助工具
 
@@ -427,15 +441,16 @@ type AnswerKind = CaptchaAnswer['kind'];
 ```ts
 function normalizeApiBase(apiBase?: string | null): string;
 function buildApiUrl(apiBase: string | null | undefined, path: string): string;
+function normalizeRequestTimeoutMs(value: unknown): number;
 function buildChallengeRequest(options: ChallengeRequestOptions): ChallengeRequest;
 function postJson<T = unknown>(url: string, body: unknown, options?: PostJsonOptions): Promise<T>;
-function requestChallenge(apiBase: string, request: ChallengeRequest, options?: Omit<PostJsonOptions, 'timeoutMs'>): Promise<unknown>;
-function requestVerify(apiBase: string, request: VerifyRequest, options?: Omit<PostJsonOptions, 'timeoutMs'>): Promise<unknown>;
+function requestChallenge(apiBase: string, request: ChallengeRequest, options?: PostJsonOptions): Promise<unknown>;
+function requestVerify(apiBase: string, request: VerifyRequest, options?: PostJsonOptions): Promise<unknown>;
 ```
 
-`ChallengeRequestOptions` 包含必填的 `scene`，以及可选的 `locale`、`siteKey`、`theme`、`preferredType`、`preferredRecipe` 与 `telemetryLevel`。`PostJsonOptions` 为 `{ headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }`；`postJson` 自身默认 `timeoutMs` 为 15000。
+`ChallengeRequestOptions` 包含必填的 `scene`，以及可选的 `locale`、`siteKey`、`theme`、`preferredType`、`preferredRecipe` 与 `telemetryLevel`。`PostJsonOptions` 为 `{ headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }`；`postJson`、`requestChallenge` 与 `requestVerify` 在省略 `timeoutMs` 时默认使用 `15000`。`normalizeRequestTimeoutMs(value)` 保留闭区间 `1000..120000` 内的有限数值，其他输入返回 `DEFAULT_REQUEST_TIMEOUT_MS`（`30000`）。组件的 `requestTimeoutMs` 使用这个规范化函数；它不会隐式作用于直接调用辅助函数的场景。
 
-`buildChallengeRequest` 会规范化语言，并把结果同时用于 `request.locale` 与 `request.client.language`。它用 `collectSignals(options.telemetryLevel ?? 'full')` 采集信号，总是添加 `sdkVersion: "1.0.0"`，且仅在传入值为真时加入可选字段。例如：
+`buildChallengeRequest` 会规范化语言，并把结果同时用于 `request.locale` 与 `request.client.language`。它用 `collectSignals(options.telemetryLevel ?? 'full')` 采集信号，总是添加 `sdkVersion: "1.0.0"`，且仅在传入值为真时加入可选字段。`telemetryLevel: 'off'` 时，`client.signals` 为 `{}`，不访问任何环境 API，`client.timezone` 是固定占位 `"UTC"`，且不带 `automationHints` 或 `privacyMode`。例如：
 
 ```ts
 const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: 'portal' });
@@ -462,6 +477,7 @@ function isRecord(value: unknown): value is Record<string, unknown>;
 function isChallengeType(value: unknown): value is ChallengeType;
 function isInteractionKind(value: unknown): value is InteractionKind;
 function isAnswerKind(value: unknown): value is AnswerKind;
+function parseImageDataUrl(value: unknown): string | undefined;
 function parseChallengeResponse(payload: unknown): ChallengeResponse;
 function parseVerifyResponse(payload: unknown): VerifySuccessResponse;
 function isCancelledError(error: unknown): boolean;
@@ -469,7 +485,9 @@ function isCaptchaAnswer(value: unknown): value is CaptchaAnswer;
 function serializeAnswer(answer: CaptchaAnswer): CaptchaAnswer;
 ```
 
+- `parseImageDataUrl` 只接受小写的 `data:image/png;base64,`、`data:image/jpeg;base64,`、`data:image/jpg;base64,`（规范化为 `image/jpeg`）与 `data:image/webp;base64,`。Base64 载荷必须非空、使用带填充的标准 Base64、长度为 4 的倍数、未使用尾部位为规范零值，且不含空白或控制字符。每个完整 data URL 最多 `MAX_IMAGE_DATA_URL_LENGTH`（2,000,000）个字符。远程与协议相对 URL、`javascript:`、SVG/HTML data URL、`data:text`、畸形 Base64 与超长值都返回 `undefined`。返回值是根据规范前缀与已校验载荷重新构造的字符串，从不原样回显输入。
 - `parseChallengeResponse` 对非法载荷抛出错误码为 `KESTREL_BAD_RESPONSE`、`transport: true` 的 `KestrelRequestError`。完整校验规则见 [PROTOCOL.md](PROTOCOL.md#sdk-侧的响应校验)。
+  `background` 必须通过 `parseImageDataUrl`；可选的 `piece` 与 `inner` 只要存在且不是 `null` 也必须通过。失败时抛出通用的 `KESTREL_BAD_RESPONSE`，不回显不受信任的图片字符串。组件的每个 `<img :src>` 都只绑定已校验的 `images` 条目，且未使用 `v-html`。
 - `parseVerifyResponse` 要求 `result === "PASS"` 与非空 `ticket`；缺少 `expiresIn` 时回退为 120。
 - `isCancelledError` 仅对错误码为 `KESTREL_ABORTED` 的 `KestrelRequestError` 返回真。
 - `serializeAnswer` 返回只含规范化字段的新普通对象，并对非法答案抛出非传输层的 `KESTREL_BAD_REQUEST`。
@@ -478,8 +496,11 @@ function serializeAnswer(answer: CaptchaAnswer): CaptchaAnswer;
 
 ```ts
 function monotonicNow(): number;
+function isTelemetryLevel(value: unknown): value is TelemetryLevel;
+function normalizeTelemetryLevel(value: unknown): TelemetryLevel;
 function collectSignals(level?: TelemetryLevel): ClientSignals;
 function buildTelemetry(input: TelemetryInput): Telemetry;
+function buildVerifyTelemetry(input: VerifyTelemetryInput): Telemetry;
 
 interface TelemetryInput {
   startTime: number | null;
@@ -488,10 +509,22 @@ interface TelemetryInput {
   signals: ClientSignals;
   locale: string;
   endTime?: number;
+  level?: TelemetryLevel;
+}
+
+interface VerifyTelemetryInput {
+  level: TelemetryLevel;
+  startTime: number | null;
+  pointer: readonly TrackPoint[];
+  clicks: readonly TrackClick[];
+  locale: string;
+  endTime?: number;
 }
 ```
 
-`monotonicNow` 在可用时使用 `performance.now()`，否则使用 `Date.now()`。`collectSignals` 返回 [PROTOCOL.md](PROTOCOL.md#客户端信号)中描述的完整或精简信号对象。`buildTelemetry` 计算非负取整的 `durationMs`，把 `pointer` 抽稀到 256 个点（保留首尾），并保留最近 32 条 `clicks`。它不会修改输入。`endTime` 是可注入的时钟，用于确定性测试。
+`monotonicNow` 在可用时使用 `performance.now()`，否则使用 `Date.now()`。`TELEMETRY_LEVELS` 为 `['full', 'minimal', 'off']`；`isTelemetryLevel` 是它的运行时判断函数。`normalizeTelemetryLevel` 保留精确的 `'off'` 与 `'minimal'` 值，其他输入一律回退到 `'full'`，因此显式的 `off` 绝不会被升级。`collectSignals('off')` 在访问 `navigator`、`screen`、`window` 或 `Intl` 之前就返回 `{}`；`full` 与 `minimal` 返回 [PROTOCOL.md](PROTOCOL.md#客户端信号)中描述的对象。
+
+`buildTelemetry` 计算取整且非负的 `durationMs`（只要单调时钟下的交互已开始且未倒退，至少为 1 毫秒），把 `pointer` 抽稀到 256 个点（保留首尾），并保留最近 32 条 `clicks`。它不会修改输入。`level: 'off'` 不读取时钟，也不管传入的缓冲区，直接返回 `{ schema: 'track.v1', privacyMode: 'off', durationMs: 0, pointer: [], clicks: [], signals: {}, locale }`。`full` 与 `minimal` 结果不含 `privacyMode`。`buildVerifyTelemetry` 在 `full`/`minimal` 提交时采集信号，在 `off` 时返回同样的空退出载荷，且不调用 `collectSignals`。`endTime` 是可注入的时钟，用于确定性测试。
 
 ### 工具函数（utils）
 
@@ -501,6 +534,11 @@ function clamp01(value: number): number;
 function roundNormalized(progress: number): number;
 function toNormalizedPoint(clientX: number, clientY: number, rect: RectLike): NormalizedPoint;
 function toRelativePoint(clientX: number, clientY: number, rect: RectLike): RelativePoint;
+function resolveClickSamplePoint(
+  event: ClickSampleEventLike,
+  rootRect: RectLike | null | undefined,
+  targetRect?: RectLike | null,
+): RelativePoint;
 function slideProgressToNormalized(progress: number): number;
 function sampleTrack<T>(points: readonly T[], maxPoints?: number): T[];
 function normalizeAngle(angle: number): number;
@@ -510,6 +548,7 @@ function rotateAnswerAngle(angle: number): number;
 ```
 
 `RectLike` 为 `{ left: number; top: number; width: number; height: number }`。这些是各交互使用的纯坐标、采样与角度计算。`clamp01` 把非有限值映射为 0 或 1；`toRelativePoint` 限制在矩形内；`toNormalizedPoint` 取整到 `0..10000`；`pointerAngle` 在屏幕空间中顺时针；`rotateAnswerAngle` 取整到 `0..359`。
+`resolveClickSamplePoint` 对真实点击使用指针坐标；对键盘/屏幕阅读器激活（`detail === 0`），在两个矩形都可测量时取被激活按键的中心，否则回退到根节点中心。`ClickSampleEventLike` 为 `{ detail?: number; clientX?: number; clientY?: number }`。
 
 ### 本地化辅助函数
 
@@ -560,15 +599,16 @@ interface KestrelRequestErrorOptions {
 - **滑块。** 手柄是可聚焦的 `role="slider"`，带 `aria-orientation="horizontal"`、`aria-valuemin="0"`、`aria-valuemax="10000"`、取整后的 `aria-valuenow` 与百分比 `aria-valuetext`。方向键左右每次改变进度 1%（按 Shift 为 2%），Home/End 跳到 0%/100%，Enter/Space 提交。指针与触摸都可拖动；释放时低于 2% 会回弹且不提交。
 - **旋转。** 画布是可聚焦的 `role="slider"`，带 `aria-valuemin="0"`、`aria-valuemax="359"` 与本地化 `aria-valuetext`。方向键每次旋转 2°（按 Shift 为 10°），Home 归零，Enter/Space 提交。指针拖动至少转过 2° 才会在释放时提交。
 - **点选、顺序与配对。** 画布是 `role="img"`，以题面为标签，并由键盘提示描述。方向键每次移动可见目标光标画布的 2%（按 Shift 为 5%），Enter/Space 确认。命中区域就是整个画布；键盘光标是为无法使用指针瞄准的用户提供的无障碍替代方式。
-- **数字键盘。** 带标签的 `role="group"`，由原生按钮组成，`aria-label` 为 `"Number N"` / `"数字 N"`；选中按键立即提交。
+- **数字键盘。** 带标签的 `role="group"`，由原生按钮组成，`aria-label` 为 `"Number N"` / `"数字 N"`；选中按键立即提交并记录一条点击采样（键盘激活取按键中心）。
 - **焦点。** `:focus-visible` 使用 `--kst-focus` 颜色的 2px 轮廓，并在已定义处叠加 `--kst-focus-ring` 光晕。禁用的控件被移出 Tab 顺序。弹窗模式把焦点移到卡片，在对话框内循环 Tab/Shift+Tab，在校验中不响应 Escape，点击遮罩可关闭，锁定页面滚动，并在关闭后把焦点还给打开前聚焦的元素。
 - **实时区域与警报。** 错误使用 `role="alert"`；成功使用 `role="status"` 与 `aria-live="polite"`；进度行是礼貌播报的实时区域；倒计时使用 `role="timer"`、`aria-live="off"` 与本地化 `aria-label`。
 - **动效与尺寸。** `prefers-reduced-motion: reduce` 会折叠动画与过渡。滑块手柄为 48×40px，轨道高 48px；图标按钮 36px；数字按键至少 46px（380px 视口宽度下为 44px）。卡片最宽 420px。
-- **测试。** 仓库的单元测试检查模板钩子、本地化文案与状态属性，但不会运行浏览器或自动化无障碍审计。请把上述内容视为模板实现层面的保证，并在自己的辅助技术组合中测试。
+- **测试。** 自动化测试包含模板检查、本地化文案检查与 jsdom 组件测试。请把上述内容视为模板实现层面的保证，并在自己的辅助技术组合中测试；当前质量门禁见 [FAQ.md](FAQ.md#测试与浏览器支持情况如何)。
 
 ## 相关文档
 
 - [PROTOCOL.md](PROTOCOL.md) —— HTTP 请求、响应、遥测限制、错误码、票据与版本兼容。
 - [INTEGRATION.md](INTEGRATION.md) —— 安装、登录流程、后端示例、弹窗模式、SSR。
+- [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) —— 内联与延迟弹窗登录，以及 Passkey/MFA/SSO/敏感操作的接入策略。
 - [THEMING.md](THEMING.md) —— 令牌、类名钩子、暗色外观与尺寸。
 - [FAQ.md](FAQ.md) —— 故障排查。

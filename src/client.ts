@@ -1,12 +1,14 @@
 /**
  * Transport layer for the two protocol endpoints: JSON POST, same-origin
- * credentials, 15 s timeout and external AbortSignal cancellation. Failures are
- * normalised to `KestrelRequestError`; transport problems use `transport: true`
- * and HTTP error payloads keep the server's code/requestId with `transport: false`.
+ * credentials, a 15 s default timeout (overridable per request, and 30 s by
+ * default from the component prop) and external AbortSignal cancellation.
+ * Failures are normalised to `KestrelRequestError`; transport problems use
+ * `transport: true` and HTTP error payloads keep the server's code/requestId
+ * with `transport: false`.
  */
 import { KestrelRequestError } from './errors';
 import { normalizeLocale } from './i18n';
-import { collectSignals } from './telemetry';
+import { collectSignals, normalizeTelemetryLevel, OFF_TELEMETRY_TIMEZONE } from './telemetry';
 import {
   API_VERSION,
   SDK_VERSION,
@@ -18,6 +20,28 @@ import {
 
 /** Default request timeout (ms); exceeding it throws transport `KESTREL_TIMEOUT`. */
 export const REQUEST_TIMEOUT_MS = 15000;
+/** Default timeout (ms) for the component's `requestTimeoutMs` prop. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
+/** Lowest accepted `requestTimeoutMs` value (ms). */
+export const MIN_REQUEST_TIMEOUT_MS = 1000;
+/** Highest accepted `requestTimeoutMs` value (ms). */
+export const MAX_REQUEST_TIMEOUT_MS = 120000;
+
+/**
+ * Validate the component `requestTimeoutMs` prop: finite numbers in the
+ * inclusive range 1000..120000 are kept, anything else (missing, non-numeric,
+ * NaN/Infinity, out of range) falls back to `DEFAULT_REQUEST_TIMEOUT_MS`
+ * (30000 ms). Raw `postJson`/endpoint helpers are unaffected and keep their
+ * 15000 ms default when `timeoutMs` is omitted.
+ */
+export function normalizeRequestTimeoutMs(value: unknown): number {
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= MIN_REQUEST_TIMEOUT_MS &&
+    value <= MAX_REQUEST_TIMEOUT_MS
+    ? value
+    : DEFAULT_REQUEST_TIMEOUT_MS;
+}
 
 /** Strip trailing slashes; an empty base or `/` resolves to origin-relative URLs. */
 export function normalizeApiBase(apiBase?: string | null): string {
@@ -46,7 +70,11 @@ export interface ChallengeRequestOptions {
   preferredType?: ChallengeType;
   /** Lab / test recipe preference; omit in production flows. */
   preferredRecipe?: string;
-  /** `minimal` keeps only webdriver, language and timezone in signals. */
+  /**
+   * `full` collects environment signals and automation hints; `minimal` keeps
+   * only webdriver, language and timezone; `off` collects nothing and sends
+   * `client.signals: {}` without reading environment APIs.
+   */
   telemetryLevel?: TelemetryLevel;
 }
 
@@ -55,19 +83,27 @@ export interface ChallengeRequestOptions {
  *
  * The normalized locale is sent as both `request.locale` and
  * `request.client.language`, so server prompts and card copy always use the
- * same language. Optional fields are only added when supplied.
+ * same language. Optional fields are only added when supplied. With
+ * `telemetryLevel: 'off'`, `client.signals` is `{}`, no environment API is
+ * read (including `Intl`), and `client.timezone` uses the fixed neutral
+ * placeholder `UTC` so the protocol envelope stays valid. Challenge requests
+ * never include a `privacyMode` marker (only verify telemetry does).
  */
 export function buildChallengeRequest(options: ChallengeRequestOptions): ChallengeRequest {
   const locale = normalizeLocale(options.locale);
-  // Fresh signals per request; `full` is the default when no level is provided.
-  const signals = collectSignals(options.telemetryLevel ?? 'full');
+  const level = normalizeTelemetryLevel(options.telemetryLevel);
+  // Fresh signals per request; `off` returns `{}` without touching navigator,
+  // screen, window or Intl. `full` is the default when no level is provided.
+  const signals = collectSignals(level);
   const request: ChallengeRequest = {
     apiVersion: API_VERSION,
     scene: options.scene,
     locale,
     client: {
       sdkVersion: SDK_VERSION,
-      timezone: signals.timezone,
+      // Full/minimal always include the collected timezone; off never collects
+      // one, so keep the envelope valid with a fixed non-collected placeholder.
+      timezone: signals.timezone ?? OFF_TELEMETRY_TIMEZONE,
       language: locale,
       signals,
     },
@@ -85,7 +121,7 @@ export interface PostJsonOptions {
   headers?: Record<string, string>;
   /** Caller cancellation signal; aborting yields `KESTREL_ABORTED`. */
   signal?: AbortSignal;
-  /** Override the default 15-second timeout. */
+  /** Override the default 15-second timeout (ms). */
   timeoutMs?: number;
 }
 
@@ -95,8 +131,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * POST JSON with a 15 s timeout, same-origin credentials and normalized errors;
- * custom headers merge over protocol defaults. Timeout → `KESTREL_TIMEOUT`;
+ * POST JSON with a default 15 s timeout (`timeoutMs` overrides it), same-origin
+ * credentials and normalized errors; custom headers merge over protocol
+ * defaults. Timeout → `KESTREL_TIMEOUT`;
  * caller abort → `KESTREL_ABORTED`; non-2xx → `KestrelRequestError` with the
  * server code (or `HTTP_<status>`); missing/invalid 2xx JSON →
  * `KESTREL_BAD_RESPONSE`. Timer and abort listener are always cleaned up in
@@ -147,11 +184,10 @@ export async function postJson<T = unknown>(
       // Order matters: a timeout also aborts the signal, so check `timedOut`
       // before attributing the failure to the caller's signal.
       if (timedOut) {
-        throw new KestrelRequestError(
-          'KESTREL_TIMEOUT',
-          'The verification request timed out.',
-          { transport: true, cause: error },
-        );
+        throw new KestrelRequestError('KESTREL_TIMEOUT', 'The verification request timed out.', {
+          transport: true,
+          cause: error,
+        });
       }
       if (options.signal?.aborted) {
         throw new KestrelRequestError('KESTREL_ABORTED', 'The request was cancelled.', {
@@ -172,11 +208,16 @@ export async function postJson<T = unknown>(
       // Reading the body can also fail (connection reset, abort mid-read);
       // apply the same timeout-vs-network classification as above.
       if (timedOut) {
-        throw new KestrelRequestError(
-          'KESTREL_TIMEOUT',
-          'The verification request timed out.',
-          { transport: true, cause: error },
-        );
+        throw new KestrelRequestError('KESTREL_TIMEOUT', 'The verification request timed out.', {
+          transport: true,
+          cause: error,
+        });
+      }
+      if (options.signal?.aborted) {
+        throw new KestrelRequestError('KESTREL_ABORTED', 'The request was cancelled.', {
+          transport: true,
+          cause: error,
+        });
       }
       throw new KestrelRequestError('KESTREL_NETWORK_ERROR', 'The response could not be read.', {
         transport: true,
@@ -211,8 +252,7 @@ export async function postJson<T = unknown>(
           : `The verification service responded with HTTP ${response.status}.`;
       throw new KestrelRequestError(code, message, {
         status: response.status,
-        requestId:
-          typeof errorBody.requestId === 'string' ? errorBody.requestId : undefined,
+        requestId: typeof errorBody.requestId === 'string' ? errorBody.requestId : undefined,
         transport: false,
       });
     }
@@ -236,20 +276,28 @@ export async function postJson<T = unknown>(
   }
 }
 
-/** `POST {apiBase}/v1/challenge`; returns unvalidated JSON for `parseChallengeResponse`. */
+/**
+ * `POST {apiBase}/v1/challenge`; returns unvalidated JSON for
+ * `parseChallengeResponse`. Accepts `headers`, `signal` and `timeoutMs`
+ * (defaults to `REQUEST_TIMEOUT_MS` when omitted).
+ */
 export async function requestChallenge(
   apiBase: string,
   request: ChallengeRequest,
-  options: Omit<PostJsonOptions, 'timeoutMs'> = {},
+  options: PostJsonOptions = {},
 ): Promise<unknown> {
   return postJson<unknown>(buildApiUrl(apiBase, '/v1/challenge'), request, options);
 }
 
-/** `POST {apiBase}/v1/verify`; returns unvalidated JSON for `parseVerifyResponse`. */
+/**
+ * `POST {apiBase}/v1/verify`; returns unvalidated JSON for
+ * `parseVerifyResponse`. Accepts `headers`, `signal` and `timeoutMs`
+ * (defaults to `REQUEST_TIMEOUT_MS` when omitted).
+ */
 export async function requestVerify(
   apiBase: string,
   request: VerifyRequest,
-  options: Omit<PostJsonOptions, 'timeoutMs'> = {},
+  options: PostJsonOptions = {},
 ): Promise<unknown> {
   return postJson<unknown>(buildApiUrl(apiBase, '/v1/verify'), request, options);
 }

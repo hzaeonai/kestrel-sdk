@@ -9,9 +9,10 @@ quick start and API summary. These guides go deeper.
 |---|---|
 | [API.md](API.md) | Complete props, events, exposed methods, state, protocol types, exported helpers and accessibility notes. |
 | [INTEGRATION.md](INTEGRATION.md) | Vanilla and Vue 3 setup, login flow, backend ticket consumption, modal mode, locale, title, appearance, UMD and Nuxt/SSR mounting. |
+| [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) | Inline vs submit-then-modal login, Passkey/WebAuthn, MFA/OTP, SSO/OIDC, sensitive actions, agent grants, ticket retry boundaries and accessibility. |
 | [THEMING.md](THEMING.md) | The Aperture K widget header/footer and title separation, every `--kst-*` token with light and dark defaults, sizing, dark appearance, reduced motion, brand overrides and stable class hooks. |
 | [PROTOCOL.md](PROTOCOL.md) | The `/v1` HTTP protocol: challenge request, theme families and preference hints, six response shapes, verify request, `track.v1` telemetry, errors, tickets, sample flows and versioning. |
-| [FAQ.md](FAQ.md) | Troubleshooting installation, CORS, mixed content, load failures, 403/429, auto-refresh, locale, SSR, telemetry and ticket reuse. |
+| [FAQ.md](FAQ.md) | Troubleshooting installation, CORS, mixed content, load failures, 403/429, image URLs, timeouts, telemetry off, locale, SSR and ticket reuse. |
 | [ROADMAP.md](ROADMAP.md) | Ideas under consideration — not commitments. |
 | [examples/README.md](../examples/README.md) | Running the Vite + Vue quickstart against a Kestrel server. |
 
@@ -29,7 +30,8 @@ Project files:
 
 Every developer guide has a Chinese mirror under [`docs/zh-CN/`](zh-CN/README.md):
 [API.md](zh-CN/API.md), [INTEGRATION.md](zh-CN/INTEGRATION.md),
-[THEMING.md](zh-CN/THEMING.md), [PROTOCOL.md](zh-CN/PROTOCOL.md),
+[LOGIN_PATTERNS.md](zh-CN/LOGIN_PATTERNS.md), [THEMING.md](zh-CN/THEMING.md),
+[PROTOCOL.md](zh-CN/PROTOCOL.md),
 [FAQ.md](zh-CN/FAQ.md) and [ROADMAP.md](zh-CN/ROADMAP.md). The two READMEs are
 [README.md](../README.md) and [README.zh-CN.md](../README.zh-CN.md); the example
 guide is available as [examples/README.md](../examples/README.md) and

@@ -6,7 +6,8 @@ This reference covers the complete public surface of `@kestrel/vue3` v1.0.0:
 the component, props, events, exposed methods, state, protocol types, pure
 helpers and accessibility behaviour. Wire-level details (HTTP endpoints, JSON
 shapes and error statuses) are in [PROTOCOL.md](PROTOCOL.md). Integration
-recipes are in [INTEGRATION.md](INTEGRATION.md).
+recipes are in [INTEGRATION.md](INTEGRATION.md) and
+[LOGIN_PATTERNS.md](LOGIN_PATTERNS.md).
 
 ## Imports and exports
 
@@ -39,8 +40,14 @@ are no runtime dependencies. The package also publishes `main`
 | `API_VERSION` | `"1.0"` |
 | `DEFAULT_LOCALE` | `"zh-CN"` |
 | `REQUEST_TIMEOUT_MS` | `15000` |
+| `DEFAULT_REQUEST_TIMEOUT_MS` | `30000` |
+| `MIN_REQUEST_TIMEOUT_MS` | `1000` |
+| `MAX_REQUEST_TIMEOUT_MS` | `120000` |
+| `TELEMETRY_LEVELS` | `['full', 'minimal', 'off']` |
+| `OFF_TELEMETRY_TIMEZONE` | `"UTC"` |
 | `MAX_TRACK_POINTS` | `256` |
 | `MAX_TRACK_CLICKS` | `32` |
+| `MAX_IMAGE_DATA_URL_LENGTH` | `2000000` characters per image data URL |
 | `CHALLENGE_TYPES` | `['SLIDER', 'ICON_PICK', 'SOLID_PICK', 'ROTATE', 'ICON_PAIR', 'SHAPE_COUNT']` |
 | `INTERACTION_KINDS` | `['slide', 'click', 'sequence-click', 'rotate', 'pair-click', 'number']` |
 | `ANSWER_KINDS` | `['slide', 'click', 'sequence-click', 'rotate', 'number']` |
@@ -69,6 +76,7 @@ interface KestrelCaptchaProps {
   preferredType?: ChallengeType;
   preferredRecipe?: string;
   telemetryLevel?: TelemetryLevel;
+  requestTimeoutMs?: number;
   autoLoad?: boolean;
   headers?: Record<string, string>;
 }
@@ -86,7 +94,8 @@ interface KestrelCaptchaProps {
 | `appearance` | `'light' \| 'dark'` | `'light'` | Selects the token set via `data-appearance`. Purely visual; changing it does not reload the challenge. |
 | `preferredType` | `ChallengeType` | `undefined` | Lab/test hint sent only when provided. The server considers it only when its policy allows preference for that scene (for example the exact `demo` scene of a lab) and an eligible recipe exists; otherwise it is ignored. Omit in production login/action flows. |
 | `preferredRecipe` | `string` | `undefined` | Lab/test recipe hint sent only when provided. Same scene/eligibility rules as `preferredType`; a preferred recipe must be enabled, scene-matched, runtime-enabled and risk-allowed. |
-| `telemetryLevel` | `'full' \| 'minimal'` | `'full'` | `minimal` restricts environment signals to `webdriver`, `language` and `timezone` in both the challenge request and verify telemetry. Behavioural pointer/click samples are still sent. |
+| `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` restricts environment signals to `webdriver`, `language` and `timezone` in both the challenge request and verify telemetry; pointer and click samples are still sent. `off` reads no environment signals and records no pointer, click or duration data. Verify telemetry carries `privacyMode: 'off'`, empty arrays and `signals: {}`; the challenge request uses `client.signals: {}` and `client.timezone: 'UTC'`. |
+| `requestTimeoutMs` | `number` | `30000` | Timeout for each challenge and verify request. Finite values in the inclusive range `1000..120000` are kept; missing, non-numeric, non-finite or out-of-range values fall back to `30000`. It does not change the `15000` ms default of direct `postJson` / request-helper calls without `timeoutMs`. |
 | `autoLoad` | `boolean` | `true` | With `true`, the component loads a challenge on mount and after request-affecting prop changes. With `false`, it shows a start button; in modal mode the challenge loads when `open()` is called. |
 | `headers` | `Record<string, string>` | `undefined` | Custom headers merged over the SDK's defaults (`Accept`, `Content-Type`) for challenge and verify requests. Useful for CSRF tokens. Never ship secrets in a browser. |
 
@@ -97,7 +106,7 @@ The component deep-watches this tuple:
 ```ts
 [
   apiBase, scene, siteKey, theme, locale, preferredType,
-  preferredRecipe, telemetryLevel, autoLoad, headers,
+  preferredRecipe, telemetryLevel, requestTimeoutMs, autoLoad, headers,
 ]
 ```
 
@@ -113,14 +122,16 @@ Requests use `buildChallengeRequest` and `postJson`:
 
 - `POST` with `Accept: application/json`, `Content-Type: application/json`;
 - `credentials: 'same-origin'`; `cache: 'no-store'`;
-- a 15-second `AbortController` timeout, combined with the component's abort
-  controller for superseded requests;
+- the normalized `requestTimeoutMs` (default 30,000 ms) for both endpoint calls,
+  combined with the component's abort controller for superseded requests;
 - custom `headers` merged last.
 
 `apiBase` is normalised by trimming and removing trailing slashes. If `fetch`
 fails before a response, the SDK reports `KESTREL_NETWORK_ERROR`; a timeout is
 `KESTREL_TIMEOUT`; an aborted request is `KESTREL_ABORTED` and is ignored by the
-component.
+component. The component prop does not alter the protocol or the server's own
+timeouts. Direct `postJson`, `requestChallenge` and `requestVerify` calls that
+omit `timeoutMs` still use `REQUEST_TIMEOUT_MS` (`15000`).
 
 ## Events
 
@@ -280,7 +291,7 @@ type InteractionKind = 'slide' | 'click' | 'sequence-click' | 'rotate'
 
 type CaptchaMode = 'inline' | 'modal';
 type CaptchaAppearance = 'light' | 'dark';
-type TelemetryLevel = 'full' | 'minimal';
+type TelemetryLevel = 'full' | 'minimal' | 'off';
 ```
 
 ### Challenge request and response
@@ -299,6 +310,7 @@ interface ChallengeImages {
   piece?: string;
   inner?: string;
 }
+// Every present value is a validated embedded PNG/JPEG/WebP Base64 data URL.
 
 interface SliderChallengeParams {
   pieceTop: number;
@@ -357,11 +369,11 @@ positive integer; `pair-click` is normalized to 2 and `number` gets a default
 
 ```ts
 interface ClientSignals {
-  webdriver: boolean;
+  webdriver?: boolean;
   languages?: string[];
-  language: string;
+  language?: string;
   platform?: string;
-  timezone: string;
+  timezone?: string;
   hardwareConcurrency?: number;
   deviceMemory?: number;
   touchPoints?: number;
@@ -396,6 +408,8 @@ interface TrackClick { x: number; y: number; t: number; n: number }
 
 interface Telemetry {
   schema: 'track.v1';
+  /** Present only when telemetryLevel === 'off'. */
+  readonly privacyMode?: 'off';
   durationMs: number;
   pointer: TrackPoint[];
   clicks: TrackClick[];
@@ -417,6 +431,14 @@ interface ApiErrorPayload {
   requestId?: string;
 }
 ```
+
+All `ClientSignals` fields are optional because `collectSignals('off')` returns
+`{}` without reading environment APIs. `full` and `minimal` populate the fields
+listed in [PROTOCOL.md](PROTOCOL.md#client-signals); only `full` may include the
+optional `automationHints` category list. `privacyMode: 'off'` is present only on
+`off` verify telemetry and never on `full`/`minimal` telemetry or challenge
+requests. It is client-supplied and forgeable; it marks an explicit privacy
+opt-out, not authentication.
 
 ### Answers
 
@@ -464,17 +486,20 @@ coordinates, `click` lengths 1–2, `sequence-click` lengths 1–8, rotate angle
 objects and throws `KestrelRequestError` with code `KESTREL_BAD_REQUEST` for
 invalid input.
 
-All exported type names: `NormalizedPoint`, `RelativePoint`, `TrackPoint`,
-`TrackClick`, `SlideAnswer`, `ClickAnswer`, `SequenceClickAnswer`, `RotateAnswer`,
-`NumberAnswer`, `CaptchaAnswer`, `AnswerKind`, `ClientSignals`,
-`ClientDescriptor`, `ChallengePrompt`, `ChallengeCanvas`, `ChallengeImages`,
-`SliderChallengeParams`, `ChallengeParams`, `ChallengeData`, `AllowData`,
-`ChallengeResponse`, `VerifySuccessResponse`, `ChallengeRequest`, `Telemetry`,
-`VerifyRequest`, `ApiErrorPayload`, `VerifiedEvent`, `FailedEvent`,
-`CaptchaErrorEvent`, `LoadedEvent`, `CaptchaErrorState`, `KestrelCaptchaState`,
+All exported type names: `ChallengeType`, `InteractionKind`, `CaptchaStatus`,
+`CaptchaMode`, `CaptchaAppearance`, `TelemetryLevel`, `NormalizedPoint`,
+`RelativePoint`, `TrackPoint`, `TrackClick`, `SlideAnswer`, `ClickAnswer`,
+`SequenceClickAnswer`, `RotateAnswer`, `NumberAnswer`, `CaptchaAnswer`,
+`AnswerKind`, `ClientSignals`, `ClientDescriptor`, `ChallengePrompt`,
+`ChallengeCanvas`, `ChallengeImages`, `SliderChallengeParams`,
+`ChallengeParams`, `ChallengeData`, `AllowData`, `ChallengeResponse`,
+`VerifySuccessResponse`, `ChallengeRequest`, `Telemetry`, `VerifyRequest`,
+`ApiErrorPayload`, `VerifiedEvent`, `FailedEvent`, `CaptchaErrorEvent`,
+`LoadedEvent`, `CaptchaErrorState`, `KestrelCaptchaState`,
 `KestrelCaptchaProps`, `KestrelCaptchaExpose`, `PointerSample`, `ClickSample`,
 `SupportedLocale`, `CaptchaCopy`, `ChallengeRequestOptions`, `PostJsonOptions`,
-`TelemetryInput`, `RectLike` and `KestrelRequestErrorOptions`.
+`TelemetryInput`, `VerifyTelemetryInput`, `RectLike`, `ClickSampleEventLike`
+and `KestrelRequestErrorOptions`.
 
 ## Functions and helpers
 
@@ -486,22 +511,29 @@ a type-only import where appropriate.
 ```ts
 function normalizeApiBase(apiBase?: string | null): string;
 function buildApiUrl(apiBase: string | null | undefined, path: string): string;
+function normalizeRequestTimeoutMs(value: unknown): number;
 function buildChallengeRequest(options: ChallengeRequestOptions): ChallengeRequest;
 function postJson<T = unknown>(url: string, body: unknown, options?: PostJsonOptions): Promise<T>;
-function requestChallenge(apiBase: string, request: ChallengeRequest, options?: Omit<PostJsonOptions, 'timeoutMs'>): Promise<unknown>;
-function requestVerify(apiBase: string, request: VerifyRequest, options?: Omit<PostJsonOptions, 'timeoutMs'>): Promise<unknown>;
+function requestChallenge(apiBase: string, request: ChallengeRequest, options?: PostJsonOptions): Promise<unknown>;
+function requestVerify(apiBase: string, request: VerifyRequest, options?: PostJsonOptions): Promise<unknown>;
 ```
 
 `ChallengeRequestOptions` has `scene` (required), optional `locale`, `siteKey`,
 `theme`, `preferredType`, `preferredRecipe` and `telemetryLevel`.
 `PostJsonOptions` is `{ headers?: Record<string, string>; signal?: AbortSignal;
-timeoutMs?: number }`; `postJson` itself defaults `timeoutMs` to 15000.
+timeoutMs?: number }`; `postJson`, `requestChallenge` and `requestVerify` default
+`timeoutMs` to `15000` when it is omitted. `normalizeRequestTimeoutMs(value)`
+keeps finite numbers in `1000..120000` inclusive and otherwise returns
+`DEFAULT_REQUEST_TIMEOUT_MS` (`30000`). That normalizer is what the component
+uses for `requestTimeoutMs`; it is not applied implicitly to direct helper calls.
 
 `buildChallengeRequest` normalizes the locale and uses the resulting value for
 both `request.locale` and `request.client.language`. It collects signals with
 `collectSignals(options.telemetryLevel ?? 'full')`, always adds
 `sdkVersion: "1.0.0"`, and includes optional fields only when the supplied value
-is truthy. For example:
+is truthy. With `telemetryLevel: 'off'`, `client.signals` is `{}`, no
+environment API is touched, `client.timezone` is the fixed placeholder `"UTC"`,
+and there is no `automationHints` or `privacyMode` property. For example:
 
 ```ts
 const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: 'portal' });
@@ -530,6 +562,7 @@ function isRecord(value: unknown): value is Record<string, unknown>;
 function isChallengeType(value: unknown): value is ChallengeType;
 function isInteractionKind(value: unknown): value is InteractionKind;
 function isAnswerKind(value: unknown): value is AnswerKind;
+function parseImageDataUrl(value: unknown): string | undefined;
 function parseChallengeResponse(payload: unknown): ChallengeResponse;
 function parseVerifyResponse(payload: unknown): VerifySuccessResponse;
 function isCancelledError(error: unknown): boolean;
@@ -537,9 +570,24 @@ function isCaptchaAnswer(value: unknown): value is CaptchaAnswer;
 function serializeAnswer(answer: CaptchaAnswer): CaptchaAnswer;
 ```
 
+- `parseImageDataUrl` accepts only lowercase `data:image/png;base64,`,
+  `data:image/jpeg;base64,`, `data:image/jpg;base64,` (normalized to
+  `image/jpeg`) and `data:image/webp;base64,`. The Base64 payload must be
+  non-empty, standard padded Base64, a multiple of four characters, canonical
+  in its unused trailing bits and free of whitespace or control characters.
+  Each complete data URL is limited to `MAX_IMAGE_DATA_URL_LENGTH` (2,000,000)
+  characters. Remote and protocol-relative URLs, `javascript:`, SVG/HTML
+  data URLs, `data:text`, malformed Base64 and overlong values return
+  `undefined`. The function returns a canonical rebuilt string, never the raw
+  input.
 - `parseChallengeResponse` throws `KestrelRequestError` with code
   `KESTREL_BAD_RESPONSE` and `transport: true` for invalid payloads. The full
   validation rules are in [PROTOCOL.md](PROTOCOL.md#sdk-side-response-validation).
+  `background` must pass `parseImageDataUrl`; optional `piece` and `inner`,
+  when present and not `null`, must pass it too. A failure throws a generic
+  `KESTREL_BAD_RESPONSE` without echoing the untrusted image string. The
+  component binds every `<img :src>` to a validated `images` entry and uses no
+  `v-html`.
 - `parseVerifyResponse` requires `result === "PASS"` and a non-empty `ticket`;
   missing `expiresIn` falls back to 120.
 - `isCancelledError` is true only for a `KestrelRequestError` with code
@@ -551,8 +599,11 @@ function serializeAnswer(answer: CaptchaAnswer): CaptchaAnswer;
 
 ```ts
 function monotonicNow(): number;
+function isTelemetryLevel(value: unknown): value is TelemetryLevel;
+function normalizeTelemetryLevel(value: unknown): TelemetryLevel;
 function collectSignals(level?: TelemetryLevel): ClientSignals;
 function buildTelemetry(input: TelemetryInput): Telemetry;
+function buildVerifyTelemetry(input: VerifyTelemetryInput): Telemetry;
 
 interface TelemetryInput {
   startTime: number | null;
@@ -561,15 +612,37 @@ interface TelemetryInput {
   signals: ClientSignals;
   locale: string;
   endTime?: number;
+  level?: TelemetryLevel;
+}
+
+interface VerifyTelemetryInput {
+  level: TelemetryLevel;
+  startTime: number | null;
+  pointer: readonly TrackPoint[];
+  clicks: readonly TrackClick[];
+  locale: string;
+  endTime?: number;
 }
 ```
 
 `monotonicNow` uses `performance.now()` when available, otherwise `Date.now()`.
-`collectSignals` returns the full or minimal signal object described in
-[PROTOCOL.md](PROTOCOL.md#client-signals). `buildTelemetry` computes a
-non-negative rounded `durationMs`, samples `pointer` to 256 points (keeping the
-first and last) and keeps the latest 32 `clicks`. It never mutates its input.
-`endTime` is an injectable clock for deterministic tests.
+`TELEMETRY_LEVELS` is `['full', 'minimal', 'off']`; `isTelemetryLevel` is its
+runtime guard. `normalizeTelemetryLevel` preserves exact `'off'` and `'minimal'`
+values and falls back to `'full'` for anything else, so an explicit `off` is
+never upgraded. `collectSignals('off')` returns `{}` before touching
+`navigator`, `screen`, `window` or `Intl`; `full` and `minimal` return the
+objects described in [PROTOCOL.md](PROTOCOL.md#client-signals).
+
+`buildTelemetry` computes a rounded non-negative `durationMs` (at least 1 ms
+once a non-negative-clock interaction has started), samples `pointer` to 256
+points (keeping the first and last) and keeps the latest 32 `clicks`. It never
+mutates its input. `level: 'off'` returns
+`{ schema: 'track.v1', privacyMode: 'off', durationMs: 0, pointer: [], clicks: [],
+signals: {}, locale }` without reading the clock, regardless of the supplied
+buffers. `full` and `minimal` results contain no `privacyMode`.
+`buildVerifyTelemetry` collects signals at submission time for `full`/`minimal`
+and returns the same empty opt-out payload for `off` without calling
+`collectSignals`. `endTime` is an injectable clock for deterministic tests.
 
 ### Utility helpers (`utils`)
 
@@ -579,6 +652,11 @@ function clamp01(value: number): number;
 function roundNormalized(progress: number): number;
 function toNormalizedPoint(clientX: number, clientY: number, rect: RectLike): NormalizedPoint;
 function toRelativePoint(clientX: number, clientY: number, rect: RectLike): RelativePoint;
+function resolveClickSamplePoint(
+  event: ClickSampleEventLike,
+  rootRect: RectLike | null | undefined,
+  targetRect?: RectLike | null,
+): RelativePoint;
 function slideProgressToNormalized(progress: number): number;
 function sampleTrack<T>(points: readonly T[], maxPoints?: number): T[];
 function normalizeAngle(angle: number): number;
@@ -592,7 +670,11 @@ These are the pure coordinate, sampling and angle calculations used by the
 interactions. `clamp01` maps non-finite values to 0 or 1; `toRelativePoint`
 clamps to the rectangle; `toNormalizedPoint` rounds to integers `0..10000`;
 `pointerAngle` is clockwise in screen space; `rotateAnswerAngle` rounds into
-`0..359`.
+`0..359`. `resolveClickSamplePoint` uses the pointer coordinates for real
+clicks. For keyboard/screen-reader activation (`detail === 0`), it uses the
+centre of the activated key when both rectangles are measurable, falling back
+to the root centre. `ClickSampleEventLike` is
+`{ detail?: number; clientX?: number; clientY?: number }`.
 
 ### Localization helpers
 
@@ -672,7 +754,8 @@ Accessibility behaviour is built into the component templates and styles:
   the canvas itself; the keyboard cursor is the accessible fallback for users
   who cannot aim a pointer.
 - **Number pad.** A labelled `role="group"` of native buttons with a localized
-  `aria-label` such as `"Number N"`; choosing a key submits immediately.
+  `aria-label` such as `"Number N"`; choosing a key submits immediately and
+  records a click sample (for keyboard activation, at the key's centre).
 - **Focus.** `:focus-visible` uses a 2px outline in `--kst-focus` plus, where
   defined, the `--kst-focus-ring` halo. Disabled controls are removed from the
   tab order. Modal mode moves focus to the card, loops Tab/Shift+Tab inside the
@@ -686,11 +769,11 @@ Accessibility behaviour is built into the component templates and styles:
   and transitions. The slider handle is 48×40px in a 48px rail; icon buttons are
   36px; number keys are at least 46px (44px at 380px viewport width). The card
   is at most 420px wide.
-- **Testing.** The repository's unit suite checks template hooks, localized
-  copy and state attributes, but does not run a browser or an automated
-  accessibility audit. Treat the statements above as implementation
-  guarantees of the templates, and test with your own assistive-technology
-  matrix.
+- **Testing.** The automated suite includes template checks, localized-copy
+  checks and jsdom component tests. Treat the statements above as
+  implementation guarantees of the templates and test with your own
+  assistive-technology matrix; see [FAQ.md](FAQ.md#what-is-the-test-and-browser-support-status)
+  for the current release gate.
 
 ## Related documents
 
@@ -698,5 +781,7 @@ Accessibility behaviour is built into the component templates and styles:
   codes, tickets and versioning.
 - [INTEGRATION.md](INTEGRATION.md) — setup, login flow, backend example, modal
   mode, SSR.
+- [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) — inline vs deferred modal login and
+  Passkey/MFA/SSO/sensitive-action integration strategies.
 - [THEMING.md](THEMING.md) — tokens, class hooks, dark appearance and sizing.
 - [FAQ.md](FAQ.md) — troubleshooting.

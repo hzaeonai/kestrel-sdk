@@ -1,17 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { getCopy } from '../i18n';
-import type {
-  ChallengeData,
-  RelativePoint,
-  SlideAnswer,
-} from '../types';
-import {
-  clamp01,
-  roundNormalized,
-  slideProgressToNormalized,
-  toRelativePoint,
-} from '../utils';
+import type { ChallengeData, RelativePoint, SlideAnswer } from '../types';
+import { clamp01, roundNormalized, slideProgressToNormalized, toRelativePoint } from '../utils';
 
 /**
  * Slider puzzle interaction for `SLIDER` challenges: `progress` (0..1) drives
@@ -66,7 +57,10 @@ const params = computed(() => {
 // Never let the piece leave the logical canvas, even if a server sends a
 // maxSlide larger than the available room.
 const effectiveMaxSlide = computed(() =>
-  Math.min(Math.max(0, params.value.maxSlide), Math.max(0, canvas.value.width - params.value.pieceWidth)),
+  Math.min(
+    Math.max(0, params.value.maxSlide),
+    Math.max(0, canvas.value.width - params.value.pieceWidth),
+  ),
 );
 
 const aspectRatio = computed(() => `${canvas.value.width} / ${canvas.value.height}`);
@@ -81,7 +75,7 @@ const pieceStyle = computed(() => {
     height: `${(params.value.pieceHeight / height) * 100}%`,
     // left is a percentage of the containing canvas, so at progress=1 the
     // piece's right edge lands exactly on the canvas's right edge.
-    left: `${(progress.value * effectiveMaxSlide.value / width) * 100}%`,
+    left: `${((progress.value * effectiveMaxSlide.value) / width) * 100}%`,
   };
 });
 

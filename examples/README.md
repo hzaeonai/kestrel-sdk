@@ -7,7 +7,7 @@
 A minimal Vite + Vue 3 single-page app that shows the complete client flow:
 render `KestrelCaptcha`, wait for `verified`, send the ticket to your login
 endpoint in the `X-Kestrel-Ticket` header, and reset the widget when the login
-fails.
+fails and the ticket can no longer be used.
 
 It demonstrates:
 
@@ -15,9 +15,13 @@ It demonstrates:
 - typing the template ref as `KestrelCaptchaExpose` and reading a typed
   `VerifiedEvent`;
 - keeping the ticket only until the protected request is made;
-- clearing the ticket and calling `reset()` after **any** non-2xx login response
-  (the backend consumes the ticket before checking the password) and after a
-  network failure;
+- reading `X-Kestrel-Ticket-Retry-Remaining` from the login response and keeping
+  the same ticket and focusing the password field only for a final `401` with a
+  positive budget;
+- clearing the ticket and calling `reset()` for a `401` with a `0`/missing
+  budget, any `403` (including `KESTREL_INVALID_TICKET` and
+  `KESTREL_REQUIRED`), other failures and network errors. The ticket is
+  single-use by default; an explicit starter retry budget is finite;
 - a `zh-CN` / `en-US` language switcher that updates both the component's
   `locale` prop and `document.documentElement.lang`. The SDK reloads its
   challenge when the locale changes, so the app clears its own ticket as well;
@@ -43,7 +47,11 @@ is intentionally paired with your own backend.
 The login endpoint is your application code, not part of the SDK. It must
 consume the ticket with the Kestrel server's ticket-verification integration
 **before** checking credentials and return a non-2xx status when the login fails.
-See [docs/INTEGRATION.md](../docs/INTEGRATION.md) for the flow and pseudo-code.
+If it uses the Spring Boot starter's bounded ticket retries, expose
+`X-Kestrel-Ticket-Retry-Remaining` to cross-origin browsers through
+`Access-Control-Expose-Headers`. See [docs/INTEGRATION.md](../docs/INTEGRATION.md)
+for the flow and pseudo-code, and [docs/LOGIN_PATTERNS.md](../docs/LOGIN_PATTERNS.md)
+for inline and deferred modal login.
 
 ### Run it
 
@@ -85,9 +93,12 @@ committed. Install dependencies locally when you want to run it.
   shows a localized error and a retry button.
 - After a successful verification, the login button sends the ticket in
   `X-Kestrel-Ticket` alongside the JSON body `{ username, password }`.
-- On a non-2xx login response or a network error, the app clears the ticket and
-  calls `captcha.value?.reset()`, which discards the challenge and loads a new
-  one before the next attempt.
+- On a final `401` with `X-Kestrel-Ticket-Retry-Remaining` greater than zero,
+  the app keeps the same ticket, shows a password error and focuses the
+  password input. The user retries without a new challenge.
+- On a `401` with a zero/missing header, any `403`, other non-2xx failure or
+  network error, the app clears the ticket and calls `captcha.value?.reset()`,
+  which discards the challenge and loads a new one before the next attempt.
 - On success the example clears the password and resets the widget so it can be
   used again on the same page.
 - Switching the language discards the old ticket and reloads the widget in the

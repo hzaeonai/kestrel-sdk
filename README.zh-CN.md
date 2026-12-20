@@ -1,14 +1,14 @@
 <div align="center">
   <p><a href="README.md">English</a> | <strong>简体中文</strong></p>
   <h1>Kestrel Vue 3 SDK</h1>
-  <p><strong>面向 Vue 3 的风险自适应人机验证</strong> —— 一个类型完备的组件，负责渲染服务端下发的题目、采集有界的交互遥测，并把一次性票据交给你的后端，在敏感操作前完成消费。</p>
+  <p><strong>面向 Vue 3 的风险自适应人机验证</strong> —— 一个类型完备的组件，负责渲染服务端下发的题目、采集有界的交互遥测，并把短期票据交给你的后端；票据默认只能使用一次，也可以由服务端显式配置有界的重试预算。</p>
   <h3>版本与兼容性</h3>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2563EB.svg" alt="许可证：Apache-2.0"></a>&nbsp;
     <a href="#安装"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
     <a href="#typescript-用法"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript 类型支持"></a>&nbsp;
     <a href="#特性"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="运行时依赖：0"></a>&nbsp;
-    <a href="#开发与测试"><img src="https://img.shields.io/badge/tests-76%20passing-079455.svg" alt="测试：76 项通过"></a>
+    <a href="#开发与测试"><img src="https://img.shields.io/badge/tests-174%20passing-079455.svg" alt="测试：174 项通过"></a>
   </p>
   <p>
     <a href="docs/screenshots/zh-CN/sdk-banner.png"><img src="docs/screenshots/zh-CN/sdk-banner.png" alt="Kestrel Vue 3 SDK — 一个组件支持六类题型、严格中英文与无障碍交互"></a>
@@ -46,7 +46,7 @@
     <td align="center" width="50%">
       <img src="docs/screenshots/zh-CN/widget-success.png" width="420" alt="Kestrel 验证通过状态：绿色对勾与通过提示。" />
       <br />
-      <sub><strong>验证通过</strong> —— 一次性票据已生成，等待后端消费。</sub>
+      <sub><strong>验证通过</strong> —— 短期票据已生成，等待后端消费。</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/zh-CN/widget-error.png" width="420" alt="Kestrel 错误状态：本地化提示文字与重试按钮。" />
@@ -60,13 +60,15 @@
 
 - **六类题型，一个组件。** `SLIDER`、`ICON_PICK`、`SOLID_PICK`、`ROTATE`、`ICON_PAIR`、`SHAPE_COUNT` 覆盖滑动拼图、单点选择、顺序点选、旋转对齐、图形配对与数字键盘六种交互。
 - **服务端驱动，风险自适应。** 由服务端决定直接下发题目还是静默放行、使用哪种题型与配方，以及返回什么图片和提示。SDK 只渲染收到的内容。
+- **严格图片白名单。** 题目图片必须是内嵌的 PNG、JPEG 或 WebP Base64 data URL。SDK 校验 MIME 类型、规范 Base64、空白/控制字符与每图 2,000,000 字符上限，把 `image/jpg` 规范化为 `image/jpeg`，并以传输层 `KESTREL_BAD_RESPONSE` 拒绝远程或协议相对 URL、`javascript:`、SVG/HTML、`data:text`、畸形与超长值。每个 `<img :src>` 只绑定已校验的 `images` 条目；未使用 `v-html`。
 - **默认支持无障碍。** 支持指针、触摸与键盘操作，具备清晰的焦点样式、ARIA 角色与数值文本、礼貌播报的实时区域、弹窗焦点循环，并响应 `prefers-reduced-motion`。
-- **隐私优先的遥测。** 有界的指针与点击采样，加上非侵入式的环境信号。SDK 从不读取表单值、页面文本、存储内容或第三方状态。
+- **一致的交互证据。** `full`/`minimal` 用指针与点击采样填充 `track.v1`；每次 `SHAPE_COUNT` 按键激活都会记录一次点击（键盘激活取按键中心），因此数字键盘作答带有一次点击与正数 `durationMs`。`off` 两者都不发送。
+- **可控的隐私与有界遥测。** `full` 和 `minimal` 采集有界的指针/点击采样与环境信号。`off` 不读取任何 `navigator`、`screen`、`window` 或 `Intl` 值，不记录指针、点击或时长数据，校验遥测发送空信号并带 `privacyMode: 'off'`。`privacyMode` 可伪造，只减少行为证据；答案、风险、限流与许可校验照常执行。SDK 从不读取表单值、页面文本、存储内容或第三方状态。
 - **端到端本地化。** `zh-CN` 与 `en-US` 词典覆盖全部可见文案与无障碍标签；规范化后的语言标识也会随出题请求发送，保证服务端题面与卡片语言一致。
 - **Aperture K 品牌识别。** 卡片头部使用官方 Aperture K 内联 SVG，后接小写 `kestrel` 字标（中文为 `kestrel 锐识`），再以分隔线隔开本地化次级标题 `安全验证` / `Security check`；页脚的小号标识重复 Aperture K 与字标。页面标题不属于 Logo，设置 `title` 只替换标题。
 - **可定制主题且自包含。** 内置亮色与暗色两套令牌，可覆盖的 `--kst-*` CSS 变量与稳定的类名钩子。不加载远程字体、图片、CDN，也没有运行时依赖，唯一对等依赖是 Vue。
-- **可预期的生命周期。** 15 秒请求超时、属性变化时中止旧请求、答案不匹配或过期后自动换题，而风险、限流、授权与传输异常只显示明确的错误和重试入口。
-- **类型完备，易于测试。** 严格 TypeScript、ESM 与 UMD 两种产物、所有导出的类型声明，仓库内含 76 项单元测试。
+- **可预期的生命周期与可配超时。** `requestTimeoutMs` 对每次出题与校验请求默认 30,000 毫秒；合法范围 1000–120000 毫秒，非法值回退 30,000 毫秒。组件还具备属性变化时中止旧请求、答案不匹配或过期后自动换题，并对风险、限流、授权与传输异常显示明确的错误与重试入口。
+- **类型完备，易于测试。** 严格 TypeScript、ESM 与 UMD 两种产物、所有导出类型声明、组件/jsdom 测试，以及 15 个文件中共 174 项测试。
 
 ## 支持的题型
 
@@ -127,9 +129,16 @@ function onVerified(event: VerifiedEvent) {
   ticket.value = event.ticket;
 }
 
-async function onLoginFailed() {
-  // 无论密码是否正确，后端都会在校验凭据之前消费票据。
-  // 因此这里要丢弃已用票据，并重新请求一道题。
+function retryRemaining(response: Response): number {
+  const raw = response.headers.get('X-Kestrel-Ticket-Retry-Remaining');
+  const value = raw === null ? 0 : Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+async function onLoginFailed(response: Response) {
+  // 只有最终 HTTP 401 且重试预算未用完时，服务端才能恢复同一张票据。
+  // 此时保留票据，让用户重新输入密码。
+  if (response.status === 401 && retryRemaining(response) > 0) return;
   ticket.value = '';
   await captcha.value?.reset();
 }
@@ -146,20 +155,20 @@ async function onLoginFailed() {
 </template>
 ```
 
-在应用入口引入一次样式表，例如在 `main.ts` 中写 `import '@kestrel/vue3/style.css'`。包含票据处理与语言切换的完整登录流程见 [examples/vue-quickstart/src/App.vue](examples/vue-quickstart/src/App.vue)。
+在应用入口引入一次样式表，例如在 `main.ts` 中写 `import '@kestrel/vue3/style.css'`。包含票据处理与语言切换的完整登录流程见 [examples/vue-quickstart/src/App.vue](examples/vue-quickstart/src/App.vue)。内联与提交后弹窗两种流程见 [docs/zh-CN/LOGIN_PATTERNS.md](docs/zh-CN/LOGIN_PATTERNS.md)。
 
 ## 后端契约
 
 SDK 只负责**浏览器端**。它访问 `apiBase` 上的 Kestrel 服务端，以及你自己的后端；它本身不校验用户凭据。
 
-![Kestrel Vue 3 SDK 后端契约流程图：请求挑战、提交校验与遥测、把一次性票据交给你的后端、先消费票据再校验凭据](docs/diagrams/zh-CN/backend-contract.png)
+![Kestrel Vue 3 SDK 后端契约流程图：请求挑战、提交校验与遥测、把票据交给你的后端、先消费本次尝试再校验凭据](docs/diagrams/zh-CN/backend-contract.png)
 
 1. 组件携带 `scene`、`locale` 与环境信号请求题目。服务端也可能直接返回 `ALLOW` 与票据（静默放行），此时组件同样触发 `verified`。
-2. 用户完成题目后，SDK 把 `challengeId`、`answer` 与 `track.v1` 遥测发送到 `/v1/verify`，在 `PASS` 时拿到一次性票据。
-3. 你的后端**在校验密码或执行受保护操作之前**，把票据交给 Kestrel 服务端的票据校验集成完成消费。票据只能使用一次、有有效期，并且绑定同一个 `scene` 字符串。Kestrel Spring Boot starter 默认读取 `X-Kestrel-Ticket` 请求头。
-4. 业务请求失败也会消耗票据。请清空保存的票据，并在下一次尝试前调用 `reset()`。
+2. 用户完成题目后，SDK 把 `challengeId`、`answer` 与 `track.v1` 遥测发送到 `/v1/verify`，在 `PASS` 时拿到短期票据。
+3. 你的后端**在校验密码或执行受保护操作之前**，把票据交给 Kestrel 服务端的票据校验集成完成消费。票据有有效期，并绑定同一个 `scene` 字符串。它默认只能使用一次：Spring Boot starter 的 `@KestrelProtected` 中 `retryableAttempts` 默认为 `1`，`KestrelVerifier.verifyTicket` 始终严格单次。服务端可以显式开启有限预算（示例登录配置为 `3`），允许同一票据最多完成这么多次受保护请求。starter 默认读取 `X-Kestrel-Ticket` 请求头。
+4. 消费票据后，starter 会在响应中返回 `X-Kestrel-Ticket-Retry-Remaining`（`N=3` 时依次为 `2`、`1`、`0`；单次/默认路径为 `0`）。只有在票据未过期、预算未用完，且最终结果为 HTTP `401` 时，服务端才会恢复同一票据：此时保留它、把焦点移到密码框，直接重试而不必重新验证。若响应头为 `0` 或缺失，或失败不是 `401`（包括 `403 KESTREL_INVALID_TICKET` / `KESTREL_REQUIRED`、限流与服务端错误），票据即已失效或耗尽：清空它并调用 `reset()`。票据过期、场景不匹配、网络错误或结果不确定时也按同样方式处理。成功后同样清除票据。跨域时，后端必须通过 `Access-Control-Expose-Headers` 暴露这个请求头，浏览器才能读取。重试预算永远不能替代账号/IP 限流或锁定。
 
-SDK 从不调用你的登录接口，不校验票据，也不会在控制台输出票据或答案。后端示例见 [docs/zh-CN/INTEGRATION.md](docs/zh-CN/INTEGRATION.md)，线上协议见 [docs/zh-CN/PROTOCOL.md](docs/zh-CN/PROTOCOL.md)。服务端本身不属于这个 Apache-2.0 仓库。
+SDK 从不调用你的登录接口，不校验票据，也不会在控制台输出票据或答案。后端示例见 [docs/zh-CN/INTEGRATION.md](docs/zh-CN/INTEGRATION.md)，线上协议见 [docs/zh-CN/PROTOCOL.md](docs/zh-CN/PROTOCOL.md)。[docs/zh-CN/LOGIN_PATTERNS.md](docs/zh-CN/LOGIN_PATTERNS.md) 比较了内联与延迟弹窗流程，并说明票据重试边界。服务端本身不属于这个 Apache-2.0 仓库。
 
 ## 属性
 
@@ -175,11 +184,12 @@ SDK 从不调用你的登录接口，不校验票据，也不会在控制台输�
 | `appearance` | `'light' \| 'dark'` | `'light'` | 亮色或暗色 `--kst-*` 令牌集，同时在根节点设置 `data-appearance`。 |
 | `preferredType` | `ChallengeType` | — | 实验室/测试提示，仅在提供时发送。只有运营方策略允许该场景使用偏好（例如实验室的精确 `demo` 场景）且存在合规配方时，服务端才会考虑；绝不会凌驾于风险或服务端策略之上。生产登录/业务动作流程请省略。 |
 | `preferredRecipe` | `string` | — | 实验室/测试用配方提示，仅在提供时发送。场景与资格规则同 `preferredType`；生产登录/业务动作流程请省略。 |
-| `telemetryLevel` | `'full' \| 'minimal'` | `'full'` | `minimal` 时信号对象只保留 `webdriver`、`language` 与 `timezone`。指针与点击采样照常发送。 |
+| `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` 时信号对象只保留 `webdriver`、`language` 与 `timezone`，指针与点击采样照常发送。`off` 不读取环境信号或采样，校验遥测带 `privacyMode: 'off'`。 |
+| `requestTimeoutMs` | `number` | `30000` | 每次出题与校验请求的超时毫秒数。合法范围为闭区间 `1000..120000`；其他值回退到 `30000`。直接调用辅助函数且未传 `timeoutMs` 时仍默认 `15000`。 |
 | `autoLoad` | `boolean` | `true` | 为 `false` 时先显示开始按钮。弹窗模式在调用 `open()` 时加载题目。 |
 | `headers` | `Record<string, string>` | — | 合并到默认 `Accept` / `Content-Type` 之上的附加请求头。不要把密钥放进浏览器端代码。 |
 
-请求默认值：`POST`、JSON、`Accept: application/json`、`Content-Type: application/json`、`credentials: 'same-origin'`、`cache: 'no-store'`，并使用 15 秒的 `AbortController` 超时。会影响请求的属性（`apiBase`、`scene`、`siteKey`、`theme`、`locale`、`preferredType`、`preferredRecipe`、`telemetryLevel`、`autoLoad`、`headers`）变化时，会中止进行中的请求、重置状态，并在 `autoLoad` 开启时重新加载。
+请求默认值：`POST`、JSON、`Accept: application/json`、`Content-Type: application/json`、`credentials: 'same-origin'`、`cache: 'no-store'`，并把规范化后的 `requestTimeoutMs`（默认 30,000 毫秒）用于两个端点。直接调用 `postJson` / 请求辅助函数且未传 `timeoutMs` 时，仍使用默认的 15,000 毫秒。会影响请求的属性（`apiBase`、`scene`、`siteKey`、`theme`、`locale`、`preferredType`、`preferredRecipe`、`telemetryLevel`、`requestTimeoutMs`、`autoLoad`、`headers`）变化时，会中止进行中的请求、重置状态，并在 `autoLoad` 开启时重新加载。
 
 ## 事件
 
@@ -198,7 +208,7 @@ SDK 从不调用你的登录接口，不校验票据，也不会在控制台输�
 | 成员 | 签名 | 说明 |
 |---|---|---|
 | `refresh` | `() => Promise<void>` | 清除票据、答案与错误，然后加载新题目。 |
-| `reset` | `() => Promise<void>` | 与 `refresh` 相同。任何可能已经消费票据的业务请求失败后都应调用。 |
+| `reset` | `() => Promise<void>` | 与 `refresh` 相同。服务端重试预算耗尽或失败导致票据失效后调用；见后端契约。 |
 | `open` | `() => void` | 仅弹窗模式：显示弹窗；在空闲、错误或阻断状态下加载题目。 |
 | `close` | `() => void` | 仅弹窗模式：关闭弹窗。验证进行中会被忽略；关闭时触发 `closed` 并恢复焦点。 |
 | `getState` | `() => KestrelCaptchaState` | 返回 `{ status, challengeId, type, interaction, prompt, ticket, expiresIn, secondsRemaining, error, answer }` 的快照。 |
@@ -217,7 +227,7 @@ const state = captcha.value?.getState();
 - **图标点选与立体图形点选（`ICON_PICK`、`SOLID_PICK` / `click`、`sequence-click`）。** 在画布上点击符合题意的位置。单点题约 180 毫秒后提交；顺序题收集 `params.maxClicks` 个点（默认 3 个）后按点击顺序提交。提交前可用“清除”移除已选点。键盘：方向键移动目标点（按 Shift 更快），`Enter` / `Space` 确认。
 - **旋转（`ROTATE` / `rotate`）。** 拖动内圈。旋转角度根据指针围绕画布中心的移动顺时针累加；拖动至少转过 2° 才会在释放时提交 `0..359` 的整数角度。键盘：`←` / `→` 每次转 2°（按 Shift 为 10°），`Home` 归零，`Enter` / `Space` 提交。
 - **配对（`ICON_PAIR` / `pair-click`）。** 依次选择两个完全相同的图形；第二次选择后约 160 毫秒按点击顺序提交。答案复用 `click` 结构，包含两个点。提交前可用“清除”移除两个标记。键盘：方向键移动目标点，`Enter` / `Space` 依次放置每次选择。
-- **计数（`SHAPE_COUNT` / `number`）。** 数字键盘渲染 `1..params.maxValue`（默认 8，限制在 1–10）。选中任一按键立即提交 `{ kind: 'number', value }`；按键是原生按钮，支持标准键盘激活。
+- **计数（`SHAPE_COUNT` / `number`）。** 数字键盘渲染 `1..params.maxValue`（默认 8，限制在 1–10）。选中任一按键立即提交 `{ kind: 'number', value }`；按键是原生按钮，支持标准键盘激活。每次按键还会记录一条点击采样（键盘激活取按键中心），因此 `full` 与 `minimal` 提交都带有一次点击和正数 `durationMs`；`off` 不记录任何一项。
 
 题面使用 `aria-live="polite"` 播报。滑块与旋转使用带本地化数值文本的 `role="slider"`；点选、顺序与配对画布提供方向键目标光标；数字键盘是带标签的分组。内嵌卡片是带标签的 `region`；弹窗是 `dialog`，具有 `aria-modal="true"`、初始焦点、Tab 焦点循环、Escape 关闭、遮罩点击、页面滚动锁定与焦点恢复。错误使用 `role="alert"`。开启减少动态效果的用户仍可完成全部交互，只是动画被折叠。详见 [docs/zh-CN/API.md](docs/zh-CN/API.md#无障碍) 与 [docs/zh-CN/THEMING.md](docs/zh-CN/THEMING.md)。
 
@@ -227,17 +237,20 @@ const state = captcha.value?.getState();
 
 | 字段 | 内容 | 限制 |
 |---|---|---|
-| `durationMs` | 从第一次交互到提交的毫秒数。 | 取整且非负。数字键盘题接近 0，不记录指针或点击采样。 |
+| `privacyMode` | 仅在 `telemetryLevel="off"` 时出现，值为 `'off'`。 | `full` 与 `minimal` 载荷不包含。 |
+| `durationMs` | 从第一次交互到提交的毫秒数。 | 取整且非负。只有在没有记录到交互或遥测为 `off` 时才为 `0`；立即用键盘提交也至少有 `1` 毫秒。 |
 | `pointer` | 相对画布的 `{ x, y, t }` 采样，`x`/`y` 在 `0..1`；`t` 是距第一次交互的毫秒数。 | 均匀抽稀到最多 **256** 个点，保留首尾。 |
 | `clicks` | 相对画布的 `{ x, y, t, n }` 采样；`n` 从 1 开始计数。 | 只保留最近 **32** 条。 |
-| `signals` | 下文列出的环境信号。 | `minimal` 只保留三个字段。 |
+| `signals` | 下文列出的环境信号。 | `minimal` 只保留三个字段；`off` 发送 `{}`。 |
 | `locale` | 本次作答规范化后的 `zh-CN` 或 `en-US`。 | — |
 
-`full` 模式下的 `signals` 会在浏览器提供时包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen { w, h }`、`viewport { w, h }`、`devicePixelRatio` 与 `cookieEnabled`。只有 `full` 模式还可能在 `signals.automationHints` 中附带固定类别列表（`playwright`、`webdriver-globals`、`chromedriver-globals`、`phantom-nightmare`）：仅检查一组有界的浏览器全局辅助对象名称是否存在，不读取原始值或属性内容。该提示可选、可伪造，隐身脚本或操作系统级自动化可能完全没有这些特征；它只是补充风险信号，不能证明访客是机器人。`minimal` 模式不发送 `automationHints`。出题请求中的 `client.signals` 使用同样的结构。
+`full` 模式下的 `signals` 会在浏览器提供时包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen { w, h }`、`viewport { w, h }`、`devicePixelRatio` 与 `cookieEnabled`。只有 `full` 模式还可能在 `signals.automationHints` 中附带固定类别列表（`playwright`、`webdriver-globals`、`chromedriver-globals`、`phantom-nightmare`）：仅检查一组有界的浏览器全局辅助对象名称是否存在，不读取原始值或属性内容。该提示可选、可伪造，隐身脚本或操作系统级自动化可能完全没有这些特征；它只是补充风险信号，不能证明访客是机器人。`minimal` 与 `off` 不发送 `automationHints`。出题请求中的 `client.signals` 使用同样的结构。
 
-SDK 只读取上面列出的值（来自 `navigator`、`screen`、`window` 的固定辅助对象存在性检查、`Intl` 与 `performance`）。它**不会**读取表单字段、输入值、页面文本、存储内容、Cookie 或任何第三方状态，也不会请求分析服务、字体、CDN 或其他来源。请求只会发往 `apiBase`；题目图片是该服务端返回的 data URL。`headers` 用于接入授权或 CSRF 请求头等集成需求；不要把密钥放进浏览器端代码。
+`telemetryLevel="off"` 是显式的隐私退出选项。SDK 不读取 `navigator`、`screen`、`window` 或 `Intl`，不缓存指针或点击采样，也不启动交互计时。出题请求发送 `client.signals: {}`、不带 `automationHints`，并使用固定占位 `client.timezone: "UTC"`（规范化后的语言仍会发送）。校验遥测保留 `track.v1` 信封，并在顶层带 `privacyMode: 'off'`、`durationMs: 0`、`pointer: []`、`clicks: []`、`signals: {}` 与 `locale`；出题请求从不包含 `privacyMode`。服务端据此识别显式退出，因此仅缺失行为证据不会阻断校验，但答案校验、限流、许可检查与其他风险信号仍然适用。`privacyMode` 由客户端提供，可被伪造；`off` 也无法上报 `webdriver` 或自动化辅助提示。它只减少行为证据，不是认证。
 
-浏览器信号与遥测都可能被伪造，它们只是风险特征，不是身份凭据。限制由 SDK 执行，并由服务端再次校验；详见 [docs/zh-CN/PROTOCOL.md](docs/zh-CN/PROTOCOL.md#遥测trackv1)。
+在 `full` 与 `minimal` 模式下，SDK 只读取上面列出的值（来自 `navigator`、`screen`、`window` 的固定辅助对象存在性检查、`Intl` 与 `performance`）。它**不会**读取表单字段、输入值、页面文本、存储内容、Cookie 或任何第三方状态，也不会请求分析服务、字体、CDN 或其他来源。请求只会发往 `apiBase`。题目图片必须是通过严格白名单的内嵌 PNG/JPEG/WebP Base64 data URL，详见 [docs/zh-CN/PROTOCOL.md](docs/zh-CN/PROTOCOL.md#sdk-侧的响应校验)。`headers` 用于接入授权或 CSRF 请求头等集成需求；不要把密钥放进浏览器端代码。
+
+浏览器信号与遥测（包括 `privacyMode`）都可能被伪造，它们只是风险特征，不是身份凭据。限制由 SDK 执行，并由服务端再次校验；详见 [docs/zh-CN/PROTOCOL.md](docs/zh-CN/PROTOCOL.md#遥测trackv1)。
 
 ## 主题
 
@@ -301,7 +314,7 @@ SDK 只读取上面列出的值（来自 `navigator`、`screen`、`window` 的�
 
 ## 浏览器支持与 SSR
 
-本包面向支持原生 ES2020、Pointer Events、`AbortController` 与 `fetch` 的现代常青浏览器：桌面与移动端的当前版本 Chrome、Edge、Firefox 与 Safari。不支持 Internet Explorer 11。滑块与旋转依赖 Pointer Events，缺少该能力的旧版内嵌 WebView 不受支持。单元测试运行在 Node 中，不会驱动真实浏览器。
+本包面向支持原生 ES2020、Pointer Events、`AbortController` 与 `fetch` 的现代常青浏览器：桌面与移动端的当前版本 Chrome、Edge、Firefox 与 Safari。不支持 Internet Explorer 11。滑块与旋转依赖 Pointer Events，缺少该能力的旧版内嵌 WebView 不受支持。自动化测试套件包含 Node 单元测试、jsdom 组件测试、真实 Chrome 的 Playwright 浏览器套件（11 场景 / 375 断言：键盘采样、`off` 隐私、拦截非法图片地址、弹窗焦点/Escape/滚动、响应式布局与超时）以及 axe-core 对三种浅色状态的 WCAG 2 A/AA 审计（本次发布 0 违规）。配置的质量检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；自动化检查不能替代你在目标浏览器与辅助技术上的验证，本套件未覆盖 Firefox/Safari 与深色主题 axe 状态。
 
 **SSR：** 组件实际上只能在浏览器中运行。它使用 `Teleport`、指针坐标测量和每个实例的随机 id，因此不应直接水合服务端渲染出的标记。在 Nuxt 或其他 Vue SSR 项目中，请把它放在仅在客户端渲染的边界内（Nuxt 使用 `<ClientOnly>`），或从仅客户端插件中注册。两种模式见 [docs/zh-CN/INTEGRATION.md](docs/zh-CN/INTEGRATION.md#nuxt-与-ssr)。如果项目不用打包器、而是使用全局 `Vue` 3.2+ 构建，也可以使用 UMD 产物。
 
@@ -327,26 +340,52 @@ function onFailed(event: FailedEvent) {
 }
 ```
 
-其他导出的类型包括 `KestrelCaptchaProps`、`KestrelCaptchaState`、`CaptchaErrorEvent`、`LoadedEvent`、`ChallengeData`、`AllowData`、`ChallengeResponse`、`ChallengeRequest`、`ChallengeParams`、`CaptchaAnswer`、`Telemetry`、`VerifyRequest`、`ApiErrorPayload` 与 `KestrelRequestError`，以及常量 `SDK_VERSION`、`API_VERSION`。`buildChallengeRequest`、`parseChallengeResponse`、`isCaptchaAnswer`、`serializeAnswer`、`normalizeLocale`、`collectSignals` 等纯函数也对外导出，便于测试与自定义集成；全部导出见 [docs/zh-CN/API.md](docs/zh-CN/API.md)。
+其他导出的类型包括 `KestrelCaptchaProps`、`KestrelCaptchaState`、`CaptchaErrorEvent`、`LoadedEvent`、`TelemetryLevel`、`TelemetryInput`、`VerifyTelemetryInput`、`ClickSampleEventLike`、`ChallengeData`、`AllowData`、`ChallengeResponse`、`ChallengeRequest`、`ChallengeParams`、`CaptchaAnswer`、`Telemetry`、`VerifyRequest`、`ApiErrorPayload` 与 `KestrelRequestError`。导出的常量包括 `SDK_VERSION`、`API_VERSION`、`DEFAULT_REQUEST_TIMEOUT_MS`、`MIN_REQUEST_TIMEOUT_MS`、`MAX_REQUEST_TIMEOUT_MS`、`TELEMETRY_LEVELS`、`OFF_TELEMETRY_TIMEZONE` 与 `MAX_IMAGE_DATA_URL_LENGTH`。`buildChallengeRequest`、`parseChallengeResponse`、`parseImageDataUrl`、`isCaptchaAnswer`、`serializeAnswer`、`normalizeRequestTimeoutMs`、`normalizeTelemetryLevel`、`buildVerifyTelemetry`、`resolveClickSamplePoint`、`normalizeLocale`、`collectSignals` 等纯函数也对外导出，便于测试与自定义集成；全部导出见 [docs/zh-CN/API.md](docs/zh-CN/API.md)。
 
 ## 开发与测试
 
 ```bash
 npm ci
-npm test             # 6 个文件共 76 项测试（Vitest，Node 环境）
-npm run typecheck    # vue-tsc --noEmit
-npm run build        # 类型检查 + ESM/UMD + 声明文件 + CSS + 产物检查
-npm run check:dist   # 检查构建产物的结构
+npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome
 npm pack             # 触发 prepack -> build，然后生成 kestrel-vue3-1.0.0.tgz
 ```
 
-当前测试共 76 项，全部通过：协议与客户端 19 项、工具函数 17 项、国际化 12 项、模板审计 12 项、遥测 11 项（含 `automationHints` 用例）、请求构造 5 项。已在 Node 24.16.0 与 Linux Node 22 下本地验证。CI 工作流在 Node 20.x、22.x、24.x 上依次执行 `npm ci`、`npm test`、`npm run typecheck`、`npm run build` 与 `npm pack`。浏览器端到端测试与服务端测试不在本仓库内；这里的协议与遥测测试都是单元测试。
+`npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome` 是本仓库的质量门禁；它展开后的精确脚本见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 `package.json`。当前测试套件在 15 个文件中共有 174 项测试通过，包含 Node 协议/遥测测试与 jsdom 组件测试。浏览器命令启动 Vite harness 并驱动本机已安装的 Chrome/Chromium（`KESTREL_E2E_CHROME`/`CHROME_PATH` 覆盖自动发现；缺少浏览器时默认清晰跳过，`--require-chrome` 则硬失败），并运行 `axe-core` 的 `wcag2a,wcag2aa` 规则；覆盖率阈值为语句/函数/行 90%、分支 80%（实测 96.11/96.38/96.11/88.42）。CI 目标为 Node 20.x、22.x、24.x，并在 Ubuntu 预装 Chrome 上以 `--require-chrome` 运行浏览器步骤；本地 Windows Chrome 159 结果记录于 CHANGELOG，本会话未观察 GitHub 托管 CI 的实际运行。自动化检查不能替代你在自己支持的浏览器与辅助技术上的测试。
 
 构建后的 `dist/` 包含 `kestrel-vue3.js`（ESM）、`kestrel-vue3.umd.cjs`（UMD）、`index.d.ts` 及相关声明，以及 `style.css`。使用示例中的本地 `file:../..` 依赖前，请先在仓库根目录运行 `npm run build`。
+本次发布的记录大小为：ESM 产物 `88,118` 字节，UMD 产物 `66,398` 字节，样式表 `23,582` 字节，压缩包 `77,047` 字节。
 
 ## 仓库结构
 
-![Kestrel Vue 3 SDK 仓库结构图：源码与测试、文档与示例、包与构建配置、入口 README、社区与安全政策、许可与声明](docs/diagrams/zh-CN/sdk-repository-map.png)
+```text
+kestrel-sdk/                公开 SDK 仓库 · Apache-2.0
+├─ .github/                 CI、issue 表单与拉取请求模板
+├─ docs/                    英文开发者文档
+│  ├─ zh-CN/                中文文档，与英文一一对应
+│  ├─ screenshots/          组件截图（en、zh-CN）
+│  └─ diagrams/             生成的后端契约图（en、zh-CN）
+├─ examples/                快速上手示例与双语说明
+│  ├─ vue-quickstart/       Vite + Vue 3 登录示例
+│  ├─ README.md             示例运行说明
+│  └─ README.zh-CN.md       中文示例说明
+├─ scripts/                 构建产物检查
+├─ src/                     Vue 组件、协议客户端、国际化、遥测与样式
+├─ tests/                   Vitest 单元测试
+├─ package.json             包信息、脚本与导出
+├─ package-lock.json        锁定的开发依赖
+├─ vite.config.ts           ESM + UMD 库构建与 Vitest 配置
+├─ tsconfig.json            严格 TypeScript 配置
+├─ tsconfig.build.json      仅构建用 TypeScript 配置
+├─ CHANGELOG.md             版本记录
+├─ CODE_OF_CONDUCT.md       社区行为准则
+├─ CONTRIBUTING.md          贡献流程
+├─ LICENSE                  Apache License 2.0
+├─ NOTICE                   商标与内置素材说明
+├─ README.md                英文 README
+├─ README.zh-CN.md          本文件
+├─ SECURITY.md              私下报告安全问题
+└─ SUPPORT.md               支持渠道
+```
 
 SDK 仅用于浏览器端并采用 Apache-2.0；Kestrel 服务端、运营后台、风险引擎与商业文档属于独立产品，不在本仓库内。
 
@@ -356,9 +395,10 @@ SDK 仅用于浏览器端并采用 Apache-2.0；Kestrel 服务端、运营后台
 |---|---|
 | [docs/zh-CN/API.md](docs/zh-CN/API.md) | 属性、事件、暴露方法、类型、导出项与无障碍说明 |
 | [docs/zh-CN/INTEGRATION.md](docs/zh-CN/INTEGRATION.md) | 原生与 Vue 3 接入、登录流程、后端示例、弹窗模式、主题、语言与 Nuxt/SSR |
+| [docs/zh-CN/LOGIN_PATTERNS.md](docs/zh-CN/LOGIN_PATTERNS.md) | 内联与提交后弹窗流程、Passkey/MFA/SSO 与敏感操作策略、票据重试边界 |
 | [docs/zh-CN/THEMING.md](docs/zh-CN/THEMING.md) | 全部 `--kst-*` 令牌（亮色与暗色）、类名钩子、尺寸、动效与截图说明 |
 | [docs/zh-CN/PROTOCOL.md](docs/zh-CN/PROTOCOL.md) | `/v1` 请求与响应格式、`track.v1` 遥测、错误码、票据、示例与版本兼容 |
-| [docs/zh-CN/FAQ.md](docs/zh-CN/FAQ.md) | CORS、混合内容、加载失败、403/429、语言、Vue/SSR、遥测与票据复用 |
+| [docs/zh-CN/FAQ.md](docs/zh-CN/FAQ.md) | CORS、混合内容、加载失败、403/429、语言、Vue/SSR、关闭遥测、图片外链、超时与票据复用 |
 | [docs/zh-CN/ROADMAP.md](docs/zh-CN/ROADMAP.md) | 未来版本的设想，不构成承诺 |
 | [docs/zh-CN/README.md](docs/zh-CN/README.md) | 中文文档索引 |
 | [examples/README.zh-CN.md](examples/README.zh-CN.md) | 运行 Vite + Vue 示例 |

@@ -5,10 +5,12 @@ import {
   ANSWER_KINDS,
   CHALLENGE_TYPES,
   INTERACTION_KINDS,
+  MAX_IMAGE_DATA_URL_LENGTH,
   isAnswerKind,
   isCaptchaAnswer,
   isChallengeType,
   isInteractionKind,
+  parseImageDataUrl,
   parseChallengeResponse,
   parseVerifyResponse,
   serializeAnswer,
@@ -93,12 +95,14 @@ describe('protocol parsing', () => {
   });
 
   it('accepts an ALLOW response with a ticket', () => {
-    expect(parseChallengeResponse({ decision: 'ALLOW', ticket: 'tk_abc', expiresIn: 120 })).toEqual({
-      apiVersion: '1.0',
-      decision: 'ALLOW',
-      ticket: 'tk_abc',
-      expiresIn: 120,
-    });
+    expect(parseChallengeResponse({ decision: 'ALLOW', ticket: 'tk_abc', expiresIn: 120 })).toEqual(
+      {
+        apiVersion: '1.0',
+        decision: 'ALLOW',
+        ticket: 'tk_abc',
+        expiresIn: 120,
+      },
+    );
   });
 
   it('rejects malformed challenge payloads with KESTREL_BAD_RESPONSE', () => {
@@ -187,9 +191,9 @@ describe('protocol parsing', () => {
       ).not.toThrow();
     }
 
-    expect(() =>
-      parseChallengeResponse({ ...rotateChallenge, params: {} }),
-    ).toThrowError(expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE' }));
+    expect(() => parseChallengeResponse({ ...rotateChallenge, params: {} })).toThrowError(
+      expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE' }),
+    );
     for (const diameter of [79, 281, 0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() =>
         parseChallengeResponse({ ...rotateChallenge, params: { diameter } }),
@@ -199,7 +203,10 @@ describe('protocol parsing', () => {
       parseChallengeResponse({ ...rotateChallenge, params: { diameter: '160' } }),
     ).toThrowError(expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE' }));
     expect(() =>
-      parseChallengeResponse({ ...rotateChallenge, images: { background: 'data:image/jpeg;base64,AA==' } }),
+      parseChallengeResponse({
+        ...rotateChallenge,
+        images: { background: 'data:image/jpeg;base64,AA==' },
+      }),
     ).toThrowError(expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE' }));
     expect(() =>
       parseChallengeResponse({
@@ -212,22 +219,22 @@ describe('protocol parsing', () => {
   it('rejects unknown types/interactions and mismatched new type contracts', () => {
     const bad = expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE', transport: true });
 
-    expect(() => parseChallengeResponse({ ...validChallenge, type: 'DRAG_SORT' })).toThrowError(bad);
+    expect(() => parseChallengeResponse({ ...validChallenge, type: 'DRAG_SORT' })).toThrowError(
+      bad,
+    );
     expect(() => parseChallengeResponse({ ...validChallenge, interaction: 'drag' })).toThrowError(
       bad,
     );
-    expect(() =>
-      parseChallengeResponse({ ...rotateChallenge, interaction: 'click' }),
-    ).toThrowError(bad);
-    expect(() =>
-      parseChallengeResponse({ ...pairChallenge, interaction: 'click' }),
-    ).toThrowError(bad);
-    expect(() =>
-      parseChallengeResponse({ ...countChallenge, interaction: 'slide' }),
-    ).toThrowError(bad);
-    expect(() =>
-      parseChallengeResponse({ ...validChallenge, type: 'ROTATE' }),
-    ).toThrowError(bad);
+    expect(() => parseChallengeResponse({ ...rotateChallenge, interaction: 'click' })).toThrowError(
+      bad,
+    );
+    expect(() => parseChallengeResponse({ ...pairChallenge, interaction: 'click' })).toThrowError(
+      bad,
+    );
+    expect(() => parseChallengeResponse({ ...countChallenge, interaction: 'slide' })).toThrowError(
+      bad,
+    );
+    expect(() => parseChallengeResponse({ ...validChallenge, type: 'ROTATE' })).toThrowError(bad);
     expect(() =>
       parseChallengeResponse({
         ...validChallenge,
@@ -236,18 +243,140 @@ describe('protocol parsing', () => {
         images: { background: 'data:image/jpeg;base64,AA==' },
       }),
     ).toThrowError(bad);
-    expect(() =>
-      parseChallengeResponse({ ...validChallenge, type: 'SHAPE_COUNT' }),
-    ).toThrowError(bad);
+    expect(() => parseChallengeResponse({ ...validChallenge, type: 'SHAPE_COUNT' })).toThrowError(
+      bad,
+    );
   });
 
   it('rejects pair and number payloads without a background image', () => {
-    expect(() =>
-      parseChallengeResponse({ ...pairChallenge, images: {} }),
-    ).toThrowError(expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE' }));
+    expect(() => parseChallengeResponse({ ...pairChallenge, images: {} })).toThrowError(
+      expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE' }),
+    );
     expect(() =>
       parseChallengeResponse({ ...countChallenge, images: { background: '' } }),
     ).toThrowError(expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE' }));
+  });
+});
+
+describe('challenge image URL allowlist', () => {
+  const PNG = 'data:image/png;base64,AA==';
+  const JPEG = 'data:image/jpeg;base64,AA==';
+  const WEBP = 'data:image/webp;base64,AA==';
+  // The server renders a 720x480 JPEG background and transparent PNG assets;
+  // a 300k-character URL is a realistic upper bound well below the 2M cap.
+  const REALISTIC_PAYLOAD = 'A'.repeat(300_000);
+
+  it('accepts only PNG/JPEG/WebP base64 data URLs and normalises jpg to jpeg', () => {
+    expect(parseImageDataUrl(PNG)).toBe(PNG);
+    expect(parseImageDataUrl(JPEG)).toBe(JPEG);
+    expect(parseImageDataUrl(WEBP)).toBe(WEBP);
+    expect(parseImageDataUrl(`data:image/jpg;base64,AA==`)).toBe('data:image/jpeg;base64,AA==');
+    expect(parseImageDataUrl(`${JPEG.slice(0, JPEG.indexOf(',') + 1)}${REALISTIC_PAYLOAD}`)).toBe(
+      `${JPEG.slice(0, JPEG.indexOf(',') + 1)}${REALISTIC_PAYLOAD}`,
+    );
+  });
+
+  it('rejects remote, scriptable, non-raster and malformed image URLs', () => {
+    const rejected: unknown[] = [
+      undefined,
+      null,
+      42,
+      '',
+      '   ',
+      'https://attacker.example/pixel.png',
+      'http://attacker.example/pixel.png',
+      '//attacker.example/pixel.png',
+      '/static/pixel.png',
+      'javascript:alert(document.domain)',
+      'data:text/html;base64,PHNjcmlwdD4=',
+      'data:image/svg+xml;base64,PHN2Zz4=',
+      'data:image/gif;base64,AA==',
+      'DATA:IMAGE/PNG;BASE64,AA==',
+      'data:image/png;base64,',
+      'data:image/png;base64,AAA',
+      'data:image/png;base64,A===',
+      'data:image/png;base64,!!!!',
+      'data:image/png;base64,AA=A',
+      'data:image/png;base64,AB==',
+      'data:image/png;base64,AAB=',
+      'data:image/png;base64,AA==\n',
+      'data:image/png;base64,AA ==',
+      'data:image/png;base64,AA==\u0000',
+      ' data:image/png;base64,AA==',
+      `${PNG}extra`,
+      `data:image/png;base64,${'A'.repeat(MAX_IMAGE_DATA_URL_LENGTH)}`,
+    ];
+    for (const value of rejected) {
+      expect(parseImageDataUrl(value), String(value).slice(0, 48)).toBeUndefined();
+    }
+  });
+
+  it('enforces the per-URL length cap without rejecting realistic server images', () => {
+    expect(MAX_IMAGE_DATA_URL_LENGTH).toBe(2_000_000);
+    // Largest valid Base64 payload that fits under the total URL length cap.
+    const prefix = 'data:image/png;base64,';
+    const maxPayloadLength = Math.floor((MAX_IMAGE_DATA_URL_LENGTH - prefix.length) / 4) * 4;
+    const atCap = `${prefix}${'A'.repeat(maxPayloadLength)}`;
+    expect(atCap.length).toBeLessThanOrEqual(MAX_IMAGE_DATA_URL_LENGTH);
+    expect(parseImageDataUrl(atCap)).toBe(atCap);
+    const overCap = `${atCap}AAAA`;
+    expect(overCap.length).toBeGreaterThan(MAX_IMAGE_DATA_URL_LENGTH);
+    expect(parseImageDataUrl(overCap)).toBeUndefined();
+  });
+
+  it('applies the same validation to background, piece and inner images', () => {
+    const bad = 'javascript:alert(1)';
+    const badResponse = expect.objectContaining({ code: 'KESTREL_BAD_RESPONSE', transport: true });
+
+    // Every image slot rejects a non-allowlisted URL without echoing it.
+    const cases = [
+      { ...validChallenge, images: { background: bad, piece: PNG } },
+      { ...validChallenge, images: { background: JPEG, piece: bad } },
+      { ...validChallenge, images: { background: JPEG, inner: bad } },
+      { ...validChallenge, images: { background: 'data:image/svg+xml;base64,PHN2Zz4=' } },
+      { ...validChallenge, images: { background: JPEG, piece: '  ' } },
+      { ...validChallenge, images: { background: JPEG, piece: '' } },
+      { ...validChallenge, images: { background: JPEG, inner: 'https://evil.example/a.png' } },
+      { ...validChallenge, images: { background: JPEG, piece: 7 } },
+      {
+        ...validChallenge,
+        images: { background: `data:image/png;base64,${'A'.repeat(MAX_IMAGE_DATA_URL_LENGTH)}` },
+      },
+    ];
+    for (const payload of cases) {
+      let caught: unknown;
+      try {
+        parseChallengeResponse(payload);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toMatchObject(badResponse);
+      expect(String((caught as Error).message)).not.toContain(bad);
+      expect(String((caught as Error).message)).not.toContain('evil.example');
+    }
+
+    // Valid canonical URLs are returned for every slot, normalising jpg.
+    const parsed = parseChallengeResponse({
+      ...validChallenge,
+      images: { background: JPEG, piece: PNG, inner: 'data:image/jpg;base64,AA==' },
+    });
+    if (parsed.decision === 'CHALLENGE') {
+      expect(parsed.images).toEqual({
+        background: JPEG,
+        piece: PNG,
+        inner: JPEG,
+      });
+    }
+    // Optional piece/inner may be absent; rotate still requires its inner image.
+    expect(() =>
+      parseChallengeResponse({ ...validChallenge, images: { background: WEBP } }),
+    ).toThrowError(badResponse);
+    expect(() =>
+      parseChallengeResponse({
+        ...rotateChallenge,
+        images: { background: JPEG, inner: WEBP },
+      }),
+    ).not.toThrow();
   });
 });
 
@@ -282,7 +411,13 @@ describe('answers and serialisation', () => {
   const answers: CaptchaAnswer[] = [
     { kind: 'slide', x: 6420 },
     { kind: 'click', points: [{ x: 100, y: 200 }] },
-    { kind: 'click', points: [{ x: 100, y: 200 }, { x: 9000, y: 8000 }] },
+    {
+      kind: 'click',
+      points: [
+        { x: 100, y: 200 },
+        { x: 9000, y: 8000 },
+      ],
+    },
     {
       kind: 'sequence-click',
       points: [
@@ -348,7 +483,14 @@ describe('answers and serialisation', () => {
       { kind: 'slide', x: 10001 },
       { kind: 'slide', x: -1 },
       { kind: 'click', points: [] },
-      { kind: 'click', points: [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }] },
+      {
+        kind: 'click',
+        points: [
+          { x: 1, y: 2 },
+          { x: 3, y: 4 },
+          { x: 5, y: 6 },
+        ],
+      },
       { kind: 'click', points: [{ x: '1', y: 2 }] },
       { kind: 'sequence-click', points: [] },
       { kind: 'rotate', angle: 360 },
@@ -391,7 +533,16 @@ describe('localisation', () => {
     const zh = getCopy('zh-CN');
     const en = getCopy('en-US');
     expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort());
-    for (const key of ['rotateLabel', 'rotateHint', 'pairLabel', 'pairHint', 'pairProgress', 'numberLabel', 'numberHint', 'numberKeyLabel'] as const) {
+    for (const key of [
+      'rotateLabel',
+      'rotateHint',
+      'pairLabel',
+      'pairHint',
+      'pairProgress',
+      'numberLabel',
+      'numberHint',
+      'numberKeyLabel',
+    ] as const) {
       expect(zh[key].length).toBeGreaterThan(0);
       expect(en[key].length).toBeGreaterThan(0);
     }
@@ -401,7 +552,15 @@ describe('localisation', () => {
     expect(en.pairProgress).toContain('{selected}');
     expect(en.numberKeyLabel).toContain('{value}');
     // Legacy keys stay present for hosts that read them.
-    for (const key of ['slideHint', 'slideLabel', 'clickHint', 'sequenceHint', 'sequenceProgress', 'keyboardHint', 'protectedBy']) {
+    for (const key of [
+      'slideHint',
+      'slideLabel',
+      'clickHint',
+      'sequenceHint',
+      'sequenceProgress',
+      'keyboardHint',
+      'protectedBy',
+    ]) {
       expect(zh[key as keyof typeof zh].length).toBeGreaterThan(0);
       expect(en[key as keyof typeof en].length).toBeGreaterThan(0);
     }

@@ -30,9 +30,6 @@ reproduction usually move faster than feature requests.
 
 ### Developer ergonomics
 
-- A way to configure the request timeout on the component. Today it is fixed at
-  15 seconds in the component path; the exported `postJson` helper already
-  accepts `timeoutMs`.
 - Small, optional helpers around the existing pure functions, if real
   integrations show a repeated need.
 - Clearer state information for host UIs that want to render their own status
@@ -41,10 +38,12 @@ reproduction usually move faster than feature requests.
 
 ### Accessibility and testing
 
-- Browser-based component tests (the current suite is unit tests in Node).
-- Automated accessibility checks plus a documented manual assistive-technology
-  test matrix. Current templates are designed for keyboard and screen-reader
-  use, but no browser accessibility audit is run in CI.
+- Cross-browser Playwright/visual checks beyond the current Chrome suite
+  (Firefox, Safari and mobile engines).
+- A documented manual assistive-technology test matrix and axe coverage for
+  dark appearance, countdown warning/danger and success states. Automated
+  WCAG 2 A/AA checks already run on three light states in Chrome with
+  axe-core; they are not a complete accessibility certification.
 - More coverage for touch/pointer edge cases across mobile browsers.
 
 ### Localization

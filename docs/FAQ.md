@@ -5,7 +5,8 @@
 Troubleshooting and integration questions for `@kestrel/vue3` v1.0.0. The SDK is
 the browser component only; the Kestrel server is a separately licensed product.
 See [INTEGRATION.md](INTEGRATION.md) for worked setup and [PROTOCOL.md](PROTOCOL.md)
-for the wire contract.
+for the wire contract. [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) covers inline,
+deferred modal and other sign-in strategies.
 
 ## Installation and loading
 
@@ -51,7 +52,8 @@ Common causes:
   path is wrong. An HTML page returned with status 200 by a dev server becomes
   `KESTREL_BAD_RESPONSE` (the SDK expects JSON).
 - **Server not reachable or not started.** The event is `error` with
-  `KESTREL_NETWORK_ERROR`, or `KESTREL_TIMEOUT` after 15 seconds.
+  `KESTREL_NETWORK_ERROR`, or `KESTREL_TIMEOUT` after the configured request
+  timeout (30 seconds by default for the component).
 - **CORS or mixed content.** See [CORS and network](#cors-and-network).
 - **Server-side setup.** `KESTREL_INTERNAL` or `KESTREL_LICENSE_INVALID` comes
   from the Kestrel server, not from the browser. Check the server status and
@@ -130,11 +132,25 @@ browser bundle. See [PROTOCOL.md](PROTOCOL.md#endpoints-and-transport).
 
 ### Requests time out
 
-The component aborts a request after 15 seconds and reports `KESTREL_TIMEOUT`
-(an `error` event, with a retry button). There is no timeout prop. Check proxy
-timeouts and server latency. The exported helpers (`postJson` and the request
-functions) accept a `timeoutMs` option if you build a custom flow; the component
-itself uses 15000.
+The component aborts a challenge or verify request after `requestTimeoutMs` and
+reports `KESTREL_TIMEOUT` (an `error` event, with a retry button). The prop
+defaults to `30000` ms; valid values are `1000..120000` ms inclusive, and an
+invalid value falls back to `30000` ms. Raise it for a slow proxy or
+network—but keep it below your own proxy and server limits, and do not busy
+retry. Direct `postJson`, `requestChallenge` and `requestVerify` calls accept
+`timeoutMs`; when it is omitted they still default to `15000` ms.
+
+### Can challenge images come from my CDN or an HTTP(S) URL?
+
+No. The SDK's image parser accepts only embedded raster PNG, JPEG or WebP
+Base64 data URLs. It rejects `http(s)://` and protocol-relative URLs,
+`javascript:`, SVG/HTML and `data:text` values, whitespace or non-canonical
+Base64, and values over 2,000,000 characters per image. `image/jpg` is accepted
+and normalized to `image/jpeg`. A rejected image
+becomes a transport `KESTREL_BAD_RESPONSE` (the `error` event); the original
+string is not echoed. This prevents the component from loading third-party or
+scriptable URLs; use the Kestrel server's generated embedded images. A strict
+CSP must allow `data:` images, for example with `img-src 'self' data:`.
 
 ## Errors and refreshing
 
@@ -191,8 +207,10 @@ use your browser's network panel or server logs for that.
 
 Common reasons:
 
-- The ticket was already consumed. It is single-use, including on a failed
-  password check. Obtain a new challenge and ticket.
+- The ticket was already consumed or its bounded retry budget is exhausted. A
+  single-use ticket is consumed before credentials are checked. With the Spring
+  Boot starter, only a final HTTP 401 with a still-unexpired ticket and
+  remaining budget restores it. Obtain a new challenge and ticket when in doubt.
 - It expired before your backend consumed it. Send it promptly; check
   `expiresIn` and clock differences.
 - The backend checked it against a different scene (`action`) than the
@@ -209,11 +227,19 @@ integration. See [PROTOCOL.md](PROTOCOL.md#3-ticket-consumption-on-your-backend)
 
 ### Login failed (wrong password) and the next attempt fails immediately
 
-Your backend consumes the ticket before checking the password, so the ticket is
-already spent. On any non-2xx login response, clear your stored ticket and call
-`captcha.value?.reset()`. The next submit must wait for a fresh `verified` event.
-This is also true when the login request fails at the network layer; resetting
-is safe even if the old ticket was not consumed.
+The default is strict single use, but the Spring Boot starter can keep the same
+ticket valid for another password attempt: read
+`X-Kestrel-Ticket-Retry-Remaining` from **your backend's** login response. If
+the status is a final `401` and the header is `> 0`, keep the ticket and
+password state and focus the password field; do not call `reset()` or request
+another challenge. If the header is `0` or missing, or the failure is anything
+else (including `403`, a network error or an ambiguous response), clear the
+ticket and call `reset()`. A non-starter backend has no retry budget, so a
+missing header means reset. For cross-origin apps the backend must send
+`Access-Control-Expose-Headers: X-Kestrel-Ticket-Retry-Remaining`. The starter's
+default `retryableAttempts=1` is strict single use; the login example sets `3`
+and still needs account/IP rate limiting and lockout. See
+[LOGIN_PATTERNS.md](LOGIN_PATTERNS.md#ticket-retry-boundaries-and-failure-handling).
 
 ## Locale and theming
 
@@ -302,20 +328,40 @@ latest 32 click samples, plus the normalized attempt `locale`. All of it is sent
 only to `apiBase`. The SDK does not read form values, page text, storage
 contents or cookies, and it makes no third-party or analytics requests.
 `telemetryLevel="minimal"` limits the signals to `webdriver`, `language` and
-`timezone`. The complete field list and limits are in
+`timezone`. `telemetryLevel="off"` sends no environment signals and records no
+pointer, click or duration samples; see the next question. The complete field
+list and limits are in
 [PROTOCOL.md](PROTOCOL.md#telemetry-trackv1) and the
 [README](../README.md#telemetry-and-privacy).
 
 ### Can I disable telemetry?
 
-There is no prop that turns telemetry off. `telemetryLevel="minimal"` reduces
-the environment signals, but pointer and click behaviour samples are still
-collected and submitted with the answer. Signals and telemetry are
-attacker-controlled risk features, not authentication. If your policy cannot
-allow behavioural samples, review the source before adopting the SDK; it is
-Apache-2.0, so you can fork or modify it, but the Kestrel server's policy (not
-the SDK) ultimately decides what it requires. The SDK itself adds no analytics
-and makes no calls other than the two `/v1` requests.
+Yes. Set `telemetryLevel="off"`. `off` does not read `navigator`, `screen`,
+`window` or `Intl`; it records no pointer or click samples and does not start
+the interaction clock. The challenge request carries `client.signals: {}`, no
+`automationHints`, and the fixed placeholder `client.timezone: "UTC"`. Verify
+telemetry keeps the `track.v1` envelope with top-level `privacyMode: 'off'`,
+`durationMs: 0`, `pointer: []`, `clicks: []`, `signals: {}` and `locale`.
+`full` and `minimal` never include `privacyMode`, and challenge requests never
+include it.
+
+This is a trade-off, not an authentication bypass. The server can treat the
+explicit opt-out as the reason behavioural evidence is absent, but it still
+checks the answer, scene, rate limits, license and other risk signals. `off`
+also cannot report `webdriver` or automation hints, and the marker is
+client-supplied and forgeable. It reduces behavioural evidence; risk policy may
+therefore treat such attempts less favorably. The SDK adds no analytics and
+makes no calls other than the two `/v1` requests.
+
+### Does the number pad submit pointer/click telemetry?
+
+Yes, in `full` and `minimal`. Each `SHAPE_COUNT` key activation emits one click
+sample before submission: pointer clicks use the pointer position, and
+Enter/Space or screen-reader activation uses the activated key's centre (a
+missing/zero-size layout falls back to the root centre). Real pointer movement
+and presses also emit pointer samples relative to the challenge root. A single
+key pick therefore has a click entry and a positive `durationMs`; no samples
+are invented for other keys. `off` records neither clicks nor duration.
 
 ## Types, SSR and support
 
@@ -348,12 +394,17 @@ your backend, and never log it.
 
 ### What is the test and browser support status?
 
-The repository has 76 unit tests in 6 files (Vitest, Node environment): protocol
-and client, request building, telemetry, utilities, i18n and template audits. It
-does not contain browser end-to-end tests or an automated accessibility audit.
-The CI workflow runs on Node 20.x, 22.x and 24.x; the current build was verified
-locally on Node 24.16.0. The browser target is modern evergreen browsers with
-Pointer Events, AbortController and fetch — see
+The release quality gate runs `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome`
+(see [CONTRIBUTING.md](../CONTRIBUTING.md) for the exact configured scripts).
+The Vitest suite reports 174 passing tests in 15 files, including Node
+protocol/telemetry tests and jsdom component tests. `npm run test:browser`
+additionally runs 11 Playwright scenarios (375 assertions) against a
+locally installed Chrome and three axe-core WCAG 2 A/AA audits (0 violations
+on release; light inline-ready, load-error and modal-open states only).
+CI targets Node 20.x, 22.x and 24.x. These automated checks cannot replace
+assistive-technology testing or coverage of Firefox/Safari and dark states;
+test your target browser matrix separately.
+Browser requirements are in
 [README.md](../README.md#browser-support-and-ssr).
 
 ### I found a security issue. Where do I report it?

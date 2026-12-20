@@ -2,7 +2,7 @@
 
 [English](../FAQ.md) | **简体中文**
 
-这里是 `@kestrel/vue3` v1.0.0 的故障排查与接入问答。SDK 只是浏览器端组件；Kestrel 服务端是单独授权的产品。完整的接入步骤见 [INTEGRATION.md](INTEGRATION.md)，线上契约见 [PROTOCOL.md](PROTOCOL.md)。
+这里是 `@kestrel/vue3` v1.0.0 的故障排查与接入问答。SDK 只是浏览器端组件；Kestrel 服务端是单独授权的产品。完整的接入步骤见 [INTEGRATION.md](INTEGRATION.md)，线上契约见 [PROTOCOL.md](PROTOCOL.md)，登录策略见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 安装与加载
 
@@ -35,7 +35,7 @@ console.log(state?.status, state?.error);
 常见原因：
 
 - **`apiBase` 写错。** 默认值为 `''`，会请求同源 `/v1/challenge` 与 `/v1/verify`。如果 Kestrel 服务端挂载在 `/kestrel`，请传 `api-base="/kestrel"` 或完整地址。404 通常表示路径不对。开发服务器用 200 状态返回了一个 HTML 页面时，SDK 会报 `KESTREL_BAD_RESPONSE`（它期望 JSON）。
-- **服务端不可达或未启动。** 事件为 `error`，错误码是 `KESTREL_NETWORK_ERROR`；等待 15 秒后是 `KESTREL_TIMEOUT`。
+- **服务端不可达或未启动。** 事件为 `error`，错误码是 `KESTREL_NETWORK_ERROR`；经过配置的请求超时后是 `KESTREL_TIMEOUT`（组件默认 30 秒）。
 - **CORS 或混合内容。** 见 [CORS 与网络](#cors-与网络)。
 - **服务端配置。** `KESTREL_INTERNAL` 或 `KESTREL_LICENSE_INVALID` 来自 Kestrel 服务端，不是浏览器的问题。请与运维确认服务端状态和许可证；服务端不在本仓库内。
 
@@ -87,7 +87,11 @@ SDK 使用 `credentials: 'same-origin'`，不是 `'include'`。同源请求会�
 
 ### 请求超时
 
-组件会在 15 秒后中止请求并报告 `KESTREL_TIMEOUT`（`error` 事件，显示重试按钮）。没有超时属性。请检查代理超时与服务端延迟。如果自行组织请求流程，导出的辅助函数（`postJson` 与请求函数）可以接受 `timeoutMs`；组件本身固定使用 15000。
+组件会按 `requestTimeoutMs` 中止出题或校验请求，并报告 `KESTREL_TIMEOUT`（`error` 事件，显示重试按钮）。该属性默认 `30000` 毫秒；合法范围为闭区间 `1000..120000` 毫秒，非法值回退到 `30000` 毫秒。代理或网络较慢时可以调大，但应低于你自己的代理与服务端超时，也不要做密集重试。直接调用 `postJson`、`requestChallenge` 与 `requestVerify` 时可用 `timeoutMs`；省略时仍默认 `15000` 毫秒。
+
+### 题目图片可以来自我的 CDN 或 HTTP(S) URL 吗？
+
+不可以。SDK 的图片解析器只接受内嵌的 PNG、JPEG 或 WebP Base64 data URL。它会拒绝 `http(s)://` 与协议相对 URL、`javascript:`、SVG/HTML 与 `data:text`、含空白或非规范 Base64 的远程/data URL，以及每张图超过 2,000,000 字符的值。`image/jpg` 可以通过并规范化为 `image/jpeg`。非法图片会变成传输层 `KESTREL_BAD_RESPONSE`（`error` 事件），且不回显原字符串。这样组件不会加载第三方或可执行脚本的 URL；请使用 Kestrel 服务端生成的内嵌图片。严格的 CSP 仍需允许 `data:` 图片（例如在 `img-src` 中）。
 
 ## 错误与刷新
 
@@ -119,7 +123,7 @@ SDK 使用 `credentials: 'same-origin'`，不是 `'include'`。同源请求会�
 
 常见原因：
 
-- 票据已经被消费。它只能使用一次，包括密码校验失败的情况。请重新获取题目与票据。
+- 票据已经被消费，或有限的重试预算已经耗尽。单次票据会在校验凭据前被消费。使用 Spring Boot starter 时，只有最终 HTTP 401、票据未过期且仍有预算才会恢复同一票据。不确定时请重新获取题目与票据。
 - 票据在后端消费前已过期。请尽快发送，并检查 `expiresIn` 与时钟差异。
 - 后端校验的场景（动作）与请求题目时 `scene` 属性使用的值不同。
 - 请求头缺失、拼写错误，或值为空。Kestrel Spring Boot starter 默认读取 `X-Kestrel-Ticket`；如果你的接口使用其他请求头，请保持一致的传递方式。
@@ -129,7 +133,7 @@ SDK 使用 `credentials: 'same-origin'`，不是 `'include'`。同源请求会�
 
 ### 登录失败（密码错误）后，下一次尝试立刻失败
 
-后端在校验密码之前就消费了票据，所以票据已经用掉。任何非 2xx 的登录响应之后，都要清除保存的票据并调用 `captcha.value?.reset()`。下一次提交必须等待新的 `verified` 事件。登录请求在网络层失败时也一样；即使旧票据没被消费，重置也是安全的。
+默认是严格单次，但 Spring Boot starter 可以让同一张票据继续用于下一次密码尝试：读取**你自己后端**登录响应中的 `X-Kestrel-Ticket-Retry-Remaining`。若最终状态是 `401` 且响应头 `> 0`，保留票据与密码状态并聚焦密码框，不要调用 `reset()` 或重新请求题目。若响应头为 `0` 或缺失，或失败不是 401（包括 `403`、网络错误或结果不确定），就清除票据并调用 `reset()`。非 starter 后端没有重试预算，因此缺失响应头就应重置。跨源应用需要后端发送 `Access-Control-Expose-Headers: X-Kestrel-Ticket-Retry-Remaining`。starter 默认 `retryableAttempts=1`（严格单次）；示例登录配置为 `3`，仍然需要账号/IP 限流与锁定。详见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md#票据重试边界与失败处理)。
 
 ## 语言与主题
 
@@ -173,11 +177,17 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### SDK 会发送哪些遥测？
 
-出题请求携带 `client.signals`；校验请求携带一个 `track.v1` 对象。`full` 模式下，浏览器提供时这些环境信号可以包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen`、`viewport`、`devicePixelRatio` 与 `cookieEnabled`。仅 `full` 模式还可能在 `automationHints` 中附带固定类别列表（`playwright`、`webdriver-globals`、`chromedriver-globals`、`phantom-nightmare`），来自对一组有界浏览器全局辅助对象名称的存在性检查，不读取原始值；它可选且可伪造，不能证明是机器人。行为字段包括 `durationMs`、最多 256 个相对指针采样、最近 32 个点击采样，以及本次作答规范化后的 `locale`。所有数据只发送到 `apiBase`。SDK 不读取表单值、页面文本、存储内容或 Cookie，也不会发起第三方或分析请求。`telemetryLevel="minimal"` 会把信号限制为 `webdriver`、`language` 与 `timezone`。完整字段与限制见 [PROTOCOL.md](PROTOCOL.md#遥测trackv1) 与 [README.zh-CN.md](../../README.zh-CN.md#遥测与隐私)。
+出题请求携带 `client.signals`；校验请求携带一个 `track.v1` 对象。`full` 模式下，浏览器提供时这些环境信号可以包含 `webdriver`、`languages`、`language`、`platform`、`timezone`、`hardwareConcurrency`、`deviceMemory`、`touchPoints`、`screen`、`viewport`、`devicePixelRatio` 与 `cookieEnabled`。仅 `full` 模式还可能在 `automationHints` 中附带固定类别列表（`playwright`、`webdriver-globals`、`chromedriver-globals`、`phantom-nightmare`），来自对一组有界浏览器全局辅助对象名称的存在性检查，不读取原始值；它可选且可伪造，不能证明是机器人。行为字段包括 `durationMs`、最多 256 个相对指针采样、最近 32 个点击采样，以及本次作答规范化后的 `locale`。所有数据只发送到 `apiBase`。SDK 不读取表单值、页面文本、存储内容或 Cookie，也不会发起第三方或分析请求。`telemetryLevel="minimal"` 会把信号限制为 `webdriver`、`language` 与 `timezone`；`telemetryLevel="off"` 不发送环境信号，也不记录指针、点击或时长采样（见下一个问题）。完整字段与限制见 [PROTOCOL.md](PROTOCOL.md#遥测trackv1) 与 [README.zh-CN.md](../../README.zh-CN.md#遥测与隐私)。
 
 ### 可以关闭遥测吗？
 
-没有可以完全关闭遥测的属性。`telemetryLevel="minimal"` 会减少环境信号，但指针与点击行为采样仍会随答案一起采集并提交。信号与遥测都是可能被伪造的风险特征，不是身份凭据。如果你的策略无法接受行为采样，请在采用 SDK 前审阅源码；它采用 Apache-2.0，可以自行分支或修改，但最终要求由 Kestrel 服务端的策略决定，而不是 SDK。SDK 自身不加入任何分析，只发起这两次 `/v1` 请求。
+可以。设置 `telemetryLevel="off"`。`off` 不读取 `navigator`、`screen`、`window` 或 `Intl`，不记录指针或点击采样，也不启动交互计时。出题请求带 `client.signals: {}`，不带 `automationHints`，并使用固定占位 `client.timezone: "UTC"`。校验遥测保留 `track.v1` 信封，并在顶层带 `privacyMode: 'off'`、`durationMs: 0`、`pointer: []`、`clicks: []`、`signals: {}` 与 `locale`。`full` 与 `minimal` 从不包含 `privacyMode`，出题请求也从不包含它。
+
+这是隐私权衡，不是认证绕过。服务端可以把显式退出视为行为证据缺失的原因，但仍会检查答案、场景、限流、许可及其他风险信号。`off` 也无法上报 `webdriver` 或自动化提示，而且该标记由客户端提供、可被伪造。它减少的是行为证据，风险策略因此可能对这类尝试不那么有利。SDK 自身不加入分析，只发起这两次 `/v1` 请求。
+
+### 数字键盘会提交指针/点击遥测吗？
+
+会，适用于 `full` 与 `minimal`。在 `SHAPE_COUNT` 中，每次按键激活都会在提交前发出一次点击采样：指针点击使用指针位置，Enter/Space 或屏幕阅读器激活使用被激活按键的中心（布局缺失或尺寸为零时回退到根节点中心）。真实指针移动与按下还会记录相对题目根节点的指针采样。因此单次按键也有一条点击和正的 `durationMs`，不会为其他按键伪造采样。`off` 不记录点击或时长。
 
 ## 类型、SSR 与支持
 
@@ -195,7 +205,7 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### 测试与浏览器支持情况如何？
 
-仓库包含 6 个文件共 76 项单元测试（Vitest，Node 环境）：协议与客户端、请求构造、遥测（11 项，含 `automationHints` 用例）、工具函数、国际化与模板审计。不包含浏览器端到端测试或自动化无障碍审计。CI 工作流运行在 Node 20.x、22.x、24.x 上；当前构建已在 Node 24.16.0 与 Linux Node 22 下本地验证。浏览器目标为支持 Pointer Events、AbortController 与 fetch 的现代常青浏览器，见 [README.zh-CN.md](../../README.zh-CN.md#浏览器支持与-ssr)。
+发布质量门禁执行 `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome`（精确配置的脚本见 [CONTRIBUTING.md](../../CONTRIBUTING.md)）。Vitest 套件在 15 个文件中共有 174 项测试通过，包含 Node 协议/遥测测试与 jsdom 组件测试。`npm run test:browser` 另以本机已安装的 Chrome 运行 Playwright 的 11 个场景、375 条断言，以及三次 axe-core WCAG 2 A/AA 审计（本次发布 0 违规；仅覆盖浅色 inline-ready、load-error、modal-open 三态）。CI 目标为 Node 20.x、22.x、24.x。这些自动化检查不能替代辅助技术测试，也未覆盖 Firefox/Safari 与深色状态；请另行测试目标浏览器组合。浏览器要求见 [README.zh-CN.md](../../README.zh-CN.md#浏览器支持与-ssr)。
 
 ### 发现安全问题该去哪里报告？
 

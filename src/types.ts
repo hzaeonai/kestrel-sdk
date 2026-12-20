@@ -16,39 +16,42 @@ export const API_VERSION = '1.0' as const;
  * `SHAPE_COUNT` map one-to-one to rotate, pair-click and number.
  */
 export type ChallengeType =
-  | 'SLIDER'
-  | 'ICON_PICK'
-  | 'SOLID_PICK'
-  | 'ROTATE'
-  | 'ICON_PAIR'
-  | 'SHAPE_COUNT';
+  'SLIDER' | 'ICON_PICK' | 'SOLID_PICK' | 'ROTATE' | 'ICON_PAIR' | 'SHAPE_COUNT';
 /** Interaction component rendered for a challenge. */
 export type InteractionKind =
-  | 'slide'
-  | 'click'
-  | 'sequence-click'
-  | 'rotate'
-  | 'pair-click'
-  | 'number';
+  'slide' | 'click' | 'sequence-click' | 'rotate' | 'pair-click' | 'number';
 /**
  * Component lifecycle. `idle → loading → ready → verifying → success`, with
  * `error` / `blocked` reached from load or verify. `success` is terminal
  * until the host calls `refresh()` / `reset()` or remounts.
  */
 export type CaptchaStatus =
-  | 'idle'
-  | 'loading'
-  | 'ready'
-  | 'verifying'
-  | 'success'
-  | 'error'
-  | 'blocked';
+  'idle' | 'loading' | 'ready' | 'verifying' | 'success' | 'error' | 'blocked';
 /** `inline` embeds the card in normal flow; `modal` shows it on demand via `open()`. */
 export type CaptchaMode = 'inline' | 'modal';
 /** Token set selected through `data-appearance`; both follow Kestrel UI 2.0. */
 export type CaptchaAppearance = 'light' | 'dark';
-/** `full` adds optional environment signals; `minimal` keeps only webdriver, language and timezone. */
-export type TelemetryLevel = 'full' | 'minimal';
+/**
+ * Telemetry profile for challenge/verify requests.
+ *
+ * - `full`: keeps optional environment signals and may add `automationHints`,
+ *   plus behavioural pointer/click samples.
+ * - `minimal`: sends only `webdriver`, `language` and `timezone` environment
+ *   signals (no `automationHints`), plus behavioural samples.
+ * - `off`: collects nothing and reads no environment APIs. Verification keeps
+ *   the `track.v1` envelope with top-level `privacyMode: 'off'`, empty
+ *   `pointer`/`clicks` arrays, `durationMs: 0`, and `signals: {}`; the
+ *   challenge request sends `client.signals: {}` and no `automationHints`
+ *   (challenge requests never carry `privacyMode`). The server uses the
+ *   explicit `privacyMode: 'off'` marker to distinguish a privacy opt-out
+ *   from missing telemetry and must not block solely for absent
+ *   pointer/clicks/duration; answer validation and other risk checks still
+ *   apply. `privacyMode` is client-supplied and forgeable: it only reduces
+ *   the behavioural evidence available for scoring, it is not authentication
+ *   or a guarantee against other risk signals (and `off` cannot report
+ *   `webdriver`/automation hints). `full` and `minimal` never include it.
+ */
+export type TelemetryLevel = 'full' | 'minimal' | 'off';
 
 /** Canvas-relative integer coordinates in `0..10000` (x right, y down). */
 export interface NormalizedPoint {
@@ -114,11 +117,7 @@ export interface NumberAnswer {
  * `pair-click` challenge. `sequence-click` carries the ordered picks.
  */
 export type CaptchaAnswer =
-  | SlideAnswer
-  | ClickAnswer
-  | SequenceClickAnswer
-  | RotateAnswer
-  | NumberAnswer;
+  SlideAnswer | ClickAnswer | SequenceClickAnswer | RotateAnswer | NumberAnswer;
 
 /** Discriminant values of {@link CaptchaAnswer}. */
 export type AnswerKind = CaptchaAnswer['kind'];
@@ -126,17 +125,19 @@ export type AnswerKind = CaptchaAnswer['kind'];
 /**
  * Non-invasive environment snapshot for risk scoring. Optional fields are only
  * added when the browser exposes a finite value; no page content, form input,
- * storage or third-party state is read.
+ * storage or third-party state is read. Every field is optional because
+ * `collectSignals('off')` returns an empty object `{}` without touching any
+ * environment API; `full`/`minimal` populate their declared fields.
  */
 export interface ClientSignals {
-  /** Navigator webdriver flag; `true` in many automation contexts. */
-  webdriver: boolean;
+  /** Navigator webdriver flag; `true` in many automation contexts; absent in `off` mode. */
+  webdriver?: boolean;
   languages?: string[];
-  /** Primary browser language tag. */
-  language: string;
+  /** Primary browser language tag; absent in `off` mode. */
+  language?: string;
   platform?: string;
-  /** IANA timezone name, `UTC` when Intl resolution fails. */
-  timezone: string;
+  /** IANA timezone name, `UTC` when Intl resolution fails; absent in `off` mode. */
+  timezone?: string;
   hardwareConcurrency?: number;
   deviceMemory?: number;
   touchPoints?: number;
@@ -184,13 +185,18 @@ export interface ChallengeCanvas {
   height: number;
 }
 
-/** Data-URL assets for the challenge; at least `background` is always present. */
+/**
+ * Data-URL assets for the challenge; at least `background` is always present.
+ * The protocol parser only accepts embedded raster PNG/JPEG/WebP base64 data
+ * URLs (see `parseImageDataUrl`), so every `<img :src>` is a validated
+ * `data:image/...;base64,...` string and never a remote/scriptable URL.
+ */
 export interface ChallengeImages {
-  /** Full background image (for ROTATE it contains the target ring/knob). */
+  /** Full background image (for ROTATE it contains the target ring/knob); validated raster data URL. */
   background: string;
-  /** Transparent puzzle piece for SLIDER challenges. */
+  /** Transparent puzzle piece for SLIDER challenges; validated raster data URL. */
   piece?: string;
-  /** Square PNG for ROTATE challenges; transparent outside the inner disc. */
+  /** Square PNG for ROTATE challenges; transparent outside the inner disc; validated raster data URL. */
   inner?: string;
 }
 
@@ -263,10 +269,28 @@ export interface ChallengeRequest {
   client: ClientDescriptor;
 }
 
-/** Behavioural telemetry attached to `/v1/verify` (`track.v1` schema). */
+/**
+ * Behavioural telemetry attached to `/v1/verify` (`track.v1` schema). In
+ * `telemetryLevel: 'off'` this keeps the same shape with `durationMs: 0`,
+ * `pointer: []`, `clicks: []` and `signals: {}`.
+ */
 export interface Telemetry {
   schema: 'track.v1';
-  /** Milliseconds from first interaction to submission; 0 when there was no interaction. */
+  /**
+   * Present only when `telemetryLevel === 'off'`. The server uses this
+   * explicit client-supplied marker to treat the empty behavioural fields and
+   * zero duration as a privacy opt-out instead of missing telemetry, so those
+   * absences do not alone block verification; answer validation and other
+   * risk checks still run. The marker is forgeable and only reduces
+   * behavioural evidence — it is not authentication. `full`/`minimal` never
+   * include this property.
+   */
+  readonly privacyMode?: 'off';
+  /**
+   * Milliseconds from first interaction to submission; 0 when there was no
+   * interaction (or in `telemetryLevel: 'off'`), at least 1 ms once an
+   * interaction started with a non-negative clock reading.
+   */
   durationMs: number;
   pointer: TrackPoint[];
   clicks: TrackClick[];
@@ -361,8 +385,18 @@ export interface KestrelCaptchaProps {
   preferredType?: ChallengeType;
   /** Lab/test recipe preference. Omit in production login flows. */
   preferredRecipe?: string;
-  /** Telemetry signal profile; defaults to `full` (see {@link TelemetryLevel}). */
+  /**
+   * Telemetry signal profile; defaults to `full` (see {@link TelemetryLevel}).
+   * `off` collects no behavioural samples and reads no environment signals.
+   */
   telemetryLevel?: TelemetryLevel;
+  /**
+   * Timeout in milliseconds for each challenge and verify request. Valid
+   * range 1000..120000; defaults to 30000. Out-of-range, non-finite or
+   * non-numeric values fall back to 30000. Direct `postJson` callers still
+   * default to 15000 when no `timeoutMs` is supplied.
+   */
+  requestTimeoutMs?: number;
   autoLoad?: boolean;
   /** Extra headers for both endpoints; merged over the protocol defaults. */
   headers?: Record<string, string>;

@@ -4,7 +4,7 @@
 
 本指南介绍如何把 `@kestrel/vue3` 加入 Vue 3 应用：安装、注册组件、把登录表单接到后端登录接口、使用弹窗模式、定制主题与语言，以及在 Nuxt 或其他 SSR 框架中安全挂载。
 
-SDK 只运行在浏览器端。你需要一个正在运行的 Kestrel 服务端（单独授权），以及自己的应用后端来消费一次性票据。两者都不包含在本仓库中。
+SDK 只运行在浏览器端。你需要一个正在运行的 Kestrel 服务端（单独授权），以及自己的应用后端来消费一次性票据。两者都不包含在本仓库中。如何在登录中选用内联或提交后弹窗，以及 Passkey/WebAuthn、MFA/OTP、SSO/OIDC 与敏感操作的策略，见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 准备工作
 
@@ -71,6 +71,13 @@ const password = ref('');
 const ticket = ref('');
 const error = ref('');
 const busy = ref(false);
+const passwordInput = ref<HTMLInputElement | null>(null);
+
+function retryBudget(response: Response): number {
+  const raw = response.headers.get('X-Kestrel-Ticket-Retry-Remaining');
+  const value = raw === null ? 0 : Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
 
 function onVerified(event: VerifiedEvent) {
   ticket.value = event.ticket;
@@ -97,15 +104,23 @@ async function login() {
     });
 
     if (!response.ok) {
-      // 后端在校验密码之前就消费了票据，所以登录失败也意味着票据已用掉。
-      // 丢弃旧票据，重新获取一张。
+      // starter 只在最终 401 且预算未用完时恢复同一票据。
+      // 此时保留票据并聚焦密码框，直接重试。
+      if (response.status === 401 && retryBudget(response) > 0) {
+        error.value = '密码错误，验证仍然有效，请重试。';
+        passwordInput.value?.focus();
+        return;
+      }
+      // 预算为 0/缺失、403、其他失败或结果不确定时，票据已失效或耗尽：
+      // 清除票据并重新请求题目。
       ticket.value = '';
       await captcha.value?.reset();
       error.value = '登录失败，请重新完成安全验证。';
       return;
     }
 
-    // 登录成功：创建会话，然后跳转到需要的页面。
+    // 登录成功：票据已用掉。清除票据并创建会话。
+    ticket.value = '';
   } catch {
     // 请求可能已经到达后端，票据也可能已被消费。
     // 重置总是安全的；没用掉的票据会自动过期。
@@ -127,7 +142,7 @@ async function login() {
 
     <label>
       密码
-      <input v-model="password" type="password" autocomplete="current-password" />
+      <input ref="passwordInput" v-model="password" type="password" autocomplete="current-password" />
     </label>
 
     <KestrelCaptcha
@@ -154,8 +169,9 @@ async function login() {
 - 表单与凭据由页面管理。SDK 从不读取它们，也不会调用 `/api/login`。
 - 正常 `PASS` 与静默放行 `ALLOW` 都会触发 `verified`。两种情况按同样方式处理：只把票据保留到发出受保护请求为止。
 - 票据放在请求头里，不要放进查询字符串，也不要写日志。
-- **任何**业务请求失败后，都要清除保存的票据并调用 `reset()`。票据在校验密码之前就被消费，所以密码错误也会用掉它。网络错误的结果不确定；重置是更安全的选择。
-- 登录成功后票据同样已经用掉。如果页面继续挂载并可能再次使用，在下一次验证前调用 `reset()` 或重新挂载组件。
+- 读取登录响应中的 `X-Kestrel-Ticket-Retry-Remaining`。只有最终 `401` 且响应头 `> 0` 才保留票据：聚焦密码框并直接重试，不要重新做题。`401` 但响应头为 `0`/缺失、任何 `403`（包括 `KESTREL_INVALID_TICKET` 与 `KESTREL_REQUIRED`）、其他失败或网络错误时，清除票据并调用 `reset()`。票据过期、场景不匹配或预算耗尽同样需要新票据。
+- 票据默认只能使用一次。starter 显式配置的 `retryableAttempts` 预算是有限的；不要把 `401` 当成无限重试。账号/IP 限流与锁定仍然必需。
+- 登录成功后票据同样已经用掉。清除它。如果页面继续挂载并可能再次使用，在下一次验证前调用 `reset()` 或重新挂载组件。
 - 示例中的 `locale` 是静态值。带语言切换的写法见[语言、标题与外观](#语言标题与外观)。
 
 包含语言切换与本地化消息的完整可运行版本位于 [examples/vue-quickstart](../../examples/vue-quickstart)。
@@ -177,7 +193,7 @@ async function login() {
 app.post('/api/login', async (req, res) => {
   const ticket = req.header('X-Kestrel-Ticket');
 
-  // 1. 先消费票据。这是原子且一次性的操作。
+  // 1. 先按严格单次方式消费票据。Spring Boot starter 可以显式开启有限重试预算。
   const verified = await consumeKestrelTicket(ticket, 'login');
   if (!verified) {
     return res.status(403).json({ code: 'KESTREL_INVALID_TICKET' });
@@ -198,16 +214,31 @@ app.post('/api/login', async (req, res) => {
 
 - **先消费，再校验凭据。** 如果票据在密码校验成功之后才检查，它其实什么也没保护：攻击者只要跳过验证码就能不断尝试密码。
 - **一张票据只对应一个动作。** 传给票据消费者的动作必须与传给 `KestrelCaptcha` 的 `scene` 相同。用于 `login` 的票据不能用于 `password-reset`。
-- **登录失败同样会消费票据。** 客户端随后必须重置组件并获取新票据，示例已经这样处理。
+- **票据默认只能使用一次。** Kestrel Spring Boot starter 的 `@KestrelProtected` 默认 `retryableAttempts=1`，`KestrelVerifier.verifyTicket` 始终严格单次。示例登录显式配置 `retryableAttempts=3`，允许同一票据最多完成三次受保护请求（包含第一次）。只有最终 HTTP `401`、票据未过期且仍有预算时才恢复同一票据。2xx、其他任何最终状态（包括 403/429/5xx）、票据过期、场景不匹配或预算耗尽都不会恢复。这是有限预算，不是无限重试。
 - **请求头名称由你决定。** Kestrel Spring Boot starter 默认读取 `X-Kestrel-Ticket`。线上协议约定的是票据值与消费语义，不约定你自己接口的请求头名称。
 - **不要在浏览器里校验票据。** 票据不是 JWT，不携带客户端可读的声明；只有服务端集成才能校验并消费它。
 - **使用 HTTPS。** 传输过程中，票据与密码都是持有即可使用的敏感凭据。
 
+### 读取重试响应头
+
+消费票据后，starter 会在响应中返回 `X-Kestrel-Ticket-Retry-Remaining`：`retryableAttempts=3` 时依次为 `2`、`1`、`0`；默认/单次路径返回 `0`。这个头只是信息，最终由服务端状态决定票据是否还能恢复。SDK 不解析也不校验票据，因此由你的登录页读取**你自己后端**的响应：
+
+| 你后端的登录响应 | 对票据的处理 |
+|---|---|
+| 2xx | 清除票据；页面需要再次使用前，关闭/重置组件。 |
+| 最终 `401` 且响应头 `> 0` | 保留同一票据与密码状态，聚焦密码输入框，不重新做题直接重试。 |
+| `401` 且响应头为 `0`、缺失或格式错误 | 清除票据并调用 `reset()`。没有重试预算的自定义后端不存在剩余预算。 |
+| `403 KESTREL_INVALID_TICKET` / `KESTREL_REQUIRED`、过期或场景不匹配 | 清除票据并调用 `reset()`；不要回退到无保护路径。 |
+| 429、5xx、其他 4xx、网络错误或结果不确定 | 重试前清除票据并调用 `reset()`。遵守 `Retry-After`；401 只表示凭据错误。 |
+
+跨源应用需要后端发送 `Access-Control-Expose-Headers: X-Kestrel-Ticket-Retry-Remaining`，否则 JavaScript 读取不到该头。限流、失败计数与账号锁定仍然必需：一次做题成功永远不能替代它们。
+
 票据规则的权威说明与相关错误码（`KESTREL_REQUIRED`、`KESTREL_INVALID_TICKET`）见 [PROTOCOL.md](PROTOCOL.md#3-在业务后端消费票据)。
+完整登录模式见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
-## 弹窗模式
+## 弹窗模式：先提交，再验证
 
-如果希望按需打开验证，而不是嵌入表单，请使用 `mode="modal"`。对话框会被传送到 `body`，具备焦点循环，可通过 Escape 或点击遮罩关闭，关闭后会恢复焦点。请传 `:auto-load="false"`，这样在第一次调用 `open()` 之前不会请求题目。
+如果希望延迟补强验证，请使用 `mode="modal"`：先让用户在干净的表单里输入用户名与密码，点击**登录**后再调用 `open()`。在 `verified` 之前，不要把凭据发送到登录接口。对话框会被传送到 `body`，具备焦点循环，可通过 Escape 或点击遮罩关闭，关闭后会恢复焦点。请传 `:auto-load="false"`，这样在第一次调用 `open()` 之前不会请求题目。
 
 ```vue
 <script setup lang="ts">
@@ -219,38 +250,114 @@ import {
 } from '@kestrel/vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
+const username = ref('');
+const password = ref('');
+const passwordInput = ref<HTMLInputElement | null>(null);
 const ticket = ref('');
+const error = ref('');
+const busy = ref(false);
 
-function onVerified(event: VerifiedEvent) {
+function retryBudget(response: Response): number {
+  const raw = response.headers.get('X-Kestrel-Ticket-Retry-Remaining');
+  const value = raw === null ? 0 : Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+function begin() {
+  error.value = '';
+  if (!username.value.trim() || !password.value) {
+    error.value = '请输入用户名和密码。';
+    return;
+  }
+  if (ticket.value) { void login(); return; } // 可重试的 401 之后继续使用同一票据
+  captcha.value?.open(); // 尚未发送凭据
+}
+
+async function login() {
+  if (!ticket.value || busy.value) return;
+  busy.value = true;
+  try {
+    const response = await fetch('/api/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Kestrel-Ticket': ticket.value,
+      },
+      body: JSON.stringify({ username: username.value, password: password.value }),
+    });
+    captcha.value?.close();
+    if (response.ok) {
+      ticket.value = '';
+      password.value = '';
+      await captcha.value?.reset(); // 仅当本页还可以再次登录时需要
+      return;
+    }
+    if (response.status === 401 && retryBudget(response) > 0) {
+      error.value = '密码错误，验证仍然有效，请重试。';
+      passwordInput.value?.focus();
+      return;
+    }
+    ticket.value = '';
+    error.value = '登录失败，请重新完成安全验证。';
+    await captcha.value?.reset();
+  } catch {
+    ticket.value = '';
+    error.value = '网络异常，请重新完成安全验证。';
+    await captcha.value?.reset();
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function onVerified(event: VerifiedEvent) {
   ticket.value = event.ticket;
-  // 可选：验证通过后立刻关闭对话框。否则它会停留在成功状态，
-  // 直到用户手动关闭。
-  // captcha.value?.close();
+  await login();
+}
+
+function onClosed() {
+  if (!busy.value && !ticket.value) void captcha.value?.reset();
 }
 </script>
 
 <template>
-  <button type="button" @click="captcha?.open()">验证后继续</button>
+  <form @submit.prevent="begin">
+    <label>
+      用户名
+      <input v-model="username" autocomplete="username" />
+    </label>
+    <label>
+      密码
+      <input ref="passwordInput" v-model="password" type="password"
+        autocomplete="current-password" />
+    </label>
 
-  <KestrelCaptcha
-    ref="captcha"
-    mode="modal"
-    :auto-load="false"
-    api-base="/kestrel"
-    scene="login"
-    @verified="onVerified"
-  />
+    <KestrelCaptcha
+      ref="captcha"
+      mode="modal"
+      :auto-load="false"
+      api-base="/kestrel"
+      scene="login"
+      @verified="onVerified"
+      @closed="onClosed"
+    />
+
+    <p v-if="error" role="alert">{{ error }}</p>
+    <button type="submit" :disabled="busy">登录</button>
+  </form>
 </template>
 ```
 
 说明：
 
+- `begin()` 校验表单并打开弹窗；在 `verified` 交付 `event.ticket` 前，不发送任何登录请求。此时关闭弹窗不会发送任何内容。登录请求未完成期间请禁用提交按钮，避免两个请求花掉同一张票据。
 - 组件挂载后，通过组件 ref 调用 `open()`。它会显示对话框、锁定页面滚动、把焦点移到卡片；如果状态为 `idle`、`error` 或 `blocked`，则加载题目。
 - 正在校验答案时，`close()` 会被忽略。Escape 与点击遮罩遵循同一规则。
 - 首次加载还在进行时关闭对话框会中止请求，并让组件回到 `idle`。使用 `:auto-load="false"` 且尚未打开时，不会发起任何请求。
-- 如果希望保留成功提示，不要在 `onVerified` 中关闭；对话框会停留在 `success`，直到你关闭、重置或卸载。在 `onVerified` 中关闭也会触发 `closed`。
+- 在 `verified` 之后调用 `close()` 是安全的：它会触发 `closed`。示例随后提交凭据并读取 `X-Kestrel-Ticket-Retry-Remaining`；最终 401 且值 `> 0` 时保留票据并聚焦密码输入框。预算为 `0`/缺失、403 或其他失败时，清除票据并调用 `reset()`。
 - 对话框只在打开期间渲染，组件实例上的 ref 始终可用。
 - 如果 `autoLoad` 为 `true` 的弹窗模式，组件一挂载就会在不可见时开始加载题目。弹窗模式推荐使用 `:auto-load="false"`。
+
+内联流程、延迟弹窗的其他变体与票据重试边界见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 语言、标题与外观
 
@@ -407,6 +514,7 @@ onMounted(() => {
 
 - 题目图片以 `data:` URL 形式到达。严格的 `img-src` 策略必须允许 `data:`，否则图片无法渲染。
 - 请求通过 `fetch` 发往 `apiBase`。如果 `apiBase` 是另一个源，请把该源加入 `connect-src`，并在 Kestrel 服务端配置 CORS。推荐使用同源反向代理；`credentials: 'same-origin'` 意味着跨源请求不会携带 Cookie。
+- 如果浏览器跨源调用你的登录接口，请通过 `Access-Control-Expose-Headers` 暴露 `X-Kestrel-Ticket-Retry-Remaining`；否则读取该头会得到 `null`，必须按没有重试预算处理。
 - SDK 不加载远程字体、图片或脚本。题目图片嵌入在你所配置服务端返回的 JSON 中。
 
 CORS、混合内容与代理示例见 [FAQ.md](FAQ.md#cors-与网络)。

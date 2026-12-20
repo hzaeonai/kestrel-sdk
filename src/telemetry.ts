@@ -2,14 +2,26 @@
  * Behavioural telemetry for `POST /v1/verify` (`track.v1`): monotonic duration,
  * down-sampled pointer path, recent clicks and non-invasive environment signals.
  * Nothing here reads form values, page text, storage or third-party state.
+ *
+ * `telemetryLevel` controls collection:
+ * - `full` (default) collects the environment snapshot (including fixed-name
+ *   `automationHints`) and behavioural samples;
+ * - `minimal` keeps only `webdriver`, `language` and `timezone` signals plus
+ *   behavioural samples;
+ * - `off` performs no collection at all: `collectSignals('off')` returns `{}`
+ *   without touching `navigator`/`screen`/`window`/`Intl`, and verify telemetry
+ *   keeps the `track.v1` envelope with top-level `privacyMode: 'off'`,
+ *   `durationMs: 0`, `pointer: []`, `clicks: []` and `signals: {}`.
+ *
+ * `privacyMode: 'off'` is sent only on `off` verify telemetry (never on
+ * `full`/`minimal` and never on challenge requests). The server uses this
+ * client-supplied marker to distinguish an explicit privacy opt-out from
+ * missing telemetry, so absent pointer/clicks/duration alone do not block;
+ * answer validation and other risk checks still apply. The marker is
+ * forgeable and only reduces behavioural evidence — it is not authentication.
+ * An `off` client also cannot report `webdriver` or automation hints.
  */
-import type {
-  ClientSignals,
-  Telemetry,
-  TelemetryLevel,
-  TrackClick,
-  TrackPoint,
-} from './types';
+import type { ClientSignals, Telemetry, TelemetryLevel, TrackClick, TrackPoint } from './types';
 import { sampleTrack } from './utils';
 
 /** Maximum pointer samples kept in a verify payload (server-side cap). */
@@ -19,6 +31,30 @@ export const MAX_TRACK_POINTS = 256;
  * builder keeps the latest entries so recent interaction attempts survive.
  */
 export const MAX_TRACK_CLICKS = 32;
+
+/** Every accepted {@link TelemetryLevel} value, in declaration order. */
+export const TELEMETRY_LEVELS: readonly TelemetryLevel[] = ['full', 'minimal', 'off'];
+
+/** Runtime guard for a supported {@link TelemetryLevel}. */
+export function isTelemetryLevel(value: unknown): value is TelemetryLevel {
+  return typeof value === 'string' && (TELEMETRY_LEVELS as readonly string[]).includes(value);
+}
+
+/**
+ * Resolve an untrusted/optional telemetry level: exact `'off'` and `'minimal'`
+ * are preserved, everything else (missing/invalid) falls back to `'full'`.
+ * A supplied `'off'` never degrades to `full` or `minimal`.
+ */
+export function normalizeTelemetryLevel(value: unknown): TelemetryLevel {
+  return isTelemetryLevel(value) ? value : 'full';
+}
+
+/**
+ * Fixed neutral timezone placeholder used in the challenge request envelope
+ * when telemetry is `off`; reading the real timezone would collect an
+ * environment signal.
+ */
+export const OFF_TELEMETRY_TIMEZONE = 'UTC';
 
 // Safari exposes `deviceMemory` as a non-standard navigator property.
 type NavigatorWithMemory = Navigator & { deviceMemory?: number };
@@ -49,9 +85,16 @@ function safeTimezone(): string {
  * storage contents, user text or third-party state.
  *
  * `minimal` keeps only webdriver, language and timezone, as required by the
- * privacy-reduced telemetry profile.
+ * privacy-reduced telemetry profile. `off` returns an empty object `{}` and
+ * returns before touching `navigator`, `screen`, `window` or `Intl`, so no
+ * environment value (including automation hints) is read or sent. Concurrently
+ * `off` cannot report `webdriver`/automation hints to risk scoring.
  */
 export function collectSignals(level: TelemetryLevel = 'full'): ClientSignals {
+  const resolvedLevel = normalizeTelemetryLevel(level);
+  // Privacy-first short-circuit: no navigator/screen/window/Intl access at all.
+  if (resolvedLevel === 'off') return {};
+
   const nav = typeof navigator !== 'undefined' ? (navigator as NavigatorWithMemory) : undefined;
   const win = typeof window !== 'undefined' ? window : undefined;
   const scr = typeof screen !== 'undefined' ? screen : undefined;
@@ -59,7 +102,7 @@ export function collectSignals(level: TelemetryLevel = 'full'): ClientSignals {
   const timezone = safeTimezone();
   const webdriver = Boolean(nav?.webdriver);
 
-  if (level === 'minimal') {
+  if (resolvedLevel === 'minimal') {
     return { webdriver, language, timezone };
   }
 
@@ -153,17 +196,42 @@ export interface TelemetryInput {
   locale: string;
   /** Injectable clock for deterministic tests. */
   endTime?: number;
+  /**
+   * Telemetry profile; defaults to `full`. When `off`, the returned payload is
+   * forced to `privacyMode: 'off'`, `durationMs: 0`, `pointer: []`,
+   * `clicks: []`, `signals: {}` and the monotonic clock is not even read.
+   * `full`/`minimal` never include `privacyMode`.
+   */
+  level?: TelemetryLevel;
 }
 
 /**
- * Build the `track.v1` payload: rounded, non-negative `durationMs`; pointer
- * path evenly down-sampled to ≤256 points (endpoints kept); latest 32 clicks;
- * samples shallow-copied so later buffer changes cannot alter the payload.
+ * Build the `track.v1` payload: rounded, non-negative `durationMs` (0 only when
+ * no interaction started or clocks are out of order, otherwise at least 1 ms
+ * so an immediate keyboard submission still carries a positive duration);
+ * pointer path evenly down-sampled to ≤256 points (endpoints kept); latest 32
+ * clicks; samples shallow-copied so later buffer changes cannot alter the
+ * payload. With `level: 'off'` all behavioural data and signals are emptied,
+ * top-level `privacyMode: 'off'` is added, and the clock is not read;
+ * `full`/`minimal` payloads never contain `privacyMode`.
  */
 export function buildTelemetry(input: TelemetryInput): Telemetry {
+  if (normalizeTelemetryLevel(input.level) === 'off') {
+    return {
+      schema: 'track.v1',
+      privacyMode: 'off',
+      durationMs: 0,
+      pointer: [],
+      clicks: [],
+      signals: {},
+      locale: input.locale,
+    };
+  }
+
   const endTime = input.endTime ?? monotonicNow();
-  const durationMs =
-    input.startTime === null ? 0 : Math.max(0, Math.round(endTime - input.startTime));
+  const elapsed = input.startTime === null ? 0 : Math.max(0, Math.round(endTime - input.startTime));
+  const started = input.startTime !== null && endTime >= input.startTime;
+  const durationMs = started ? Math.max(1, elapsed) : elapsed;
 
   return {
     schema: 'track.v1',
@@ -174,4 +242,52 @@ export function buildTelemetry(input: TelemetryInput): Telemetry {
     signals: input.signals,
     locale: input.locale,
   };
+}
+
+/** Input for {@link buildVerifyTelemetry}: samples plus the active profile. */
+export interface VerifyTelemetryInput {
+  /** Telemetry profile; `off` forces empty samples, duration 0 and `signals: {}`. */
+  level: TelemetryLevel;
+  /** Monotonic start of the first real interaction, or `null` if none happened. */
+  startTime: number | null;
+  pointer: readonly TrackPoint[];
+  clicks: readonly TrackClick[];
+  locale: string;
+  /** Injectable clock for deterministic tests. */
+  endTime?: number;
+}
+
+/**
+ * Assemble verify telemetry for a telemetry profile. `full`/`minimal` collect
+ * signals at submit time and keep samples; `off` never calls `collectSignals`
+ * (so no environment API is touched) and returns the protocol-valid empty
+ * `track.v1` payload with top-level `privacyMode: 'off'`, `durationMs: 0`,
+ * `pointer: []`, `clicks: []`, `signals: {}`, even if sample buffers were
+ * passed in. `full`/`minimal` payloads never include `privacyMode`. The marker
+ * tells the server this is an explicit privacy opt-out rather than missing
+ * telemetry; it is client-supplied/forgeable and only reduces behavioural
+ * evidence, not authentication.
+ */
+export function buildVerifyTelemetry(input: VerifyTelemetryInput): Telemetry {
+  const level = normalizeTelemetryLevel(input.level);
+  if (level === 'off') {
+    return {
+      schema: 'track.v1',
+      privacyMode: 'off',
+      durationMs: 0,
+      pointer: [],
+      clicks: [],
+      signals: {},
+      locale: input.locale,
+    };
+  }
+  return buildTelemetry({
+    level,
+    startTime: input.startTime,
+    pointer: input.pointer,
+    clicks: input.clicks,
+    signals: collectSignals(level),
+    locale: input.locale,
+    endTime: input.endTime,
+  });
 }

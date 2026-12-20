@@ -26,22 +26,26 @@ and npm. There are no runtime dependencies besides the `vue` peer.
 
 ```bash
 npm ci
-npm test
-npm run typecheck
-npm run build
-npm run check:dist
+npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome
 npm pack
 ```
 
-- `npm test` runs Vitest in a Node environment (currently 76 tests in 6 files).
-- `npm run typecheck` runs `vue-tsc --noEmit`.
-- `npm run build` runs the type check, the Vite library build, the declaration
-  build and the `check-dist.mjs` check.
+- `npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome` is the repository quality gate: the package
+  scripts configured for tests (including component/jsdom tests), type
+  checking, lint/format, coverage and the build/dist checks. `test:browser`
+  starts a Vite harness, uses a locally installed Chrome/Chromium
+  (`KESTREL_E2E_CHROME` or `CHROME_PATH` overrides discovery) and runs 11
+  Playwright scenarios plus three axe-core WCAG 2 A/AA audits. Without a
+  browser it prints a clear SKIP; pass `--require-chrome` (as CI does) to make
+  that a failure. See `package.json` for the exact commands.
 - `npm pack` triggers `prepack` (a rebuild) and writes
   `kestrel-vue3-1.0.0.tgz`.
 
 Run the relevant checks before opening a pull request. CI runs the same steps
-with `npm pack` on Node 20.x, 22.x and 24.x.
+with `npm pack` on Node 20.x, 22.x and 24.x. The Vitest suite currently reports
+174 passing tests across 15 files; the browser suite runs 11 scenarios / 375
+assertions with three axe audits (0 violations on the recorded Windows Chrome
+159 run; GitHub-hosted CI has not been observed here).
 
 ## Project conventions
 
@@ -58,6 +62,9 @@ with `npm pack` on Node 20.x, 22.x and 24.x.
 - **Privacy.** Do not read form values, page text, storage contents or
   third-party state. Do not log tickets, answers or raw telemetry. Changes to
   what `track.v1` collects must be documented and reflected in both languages.
+  Keep `telemetryLevel: 'off'` free of `navigator`/`screen`/`window`/`Intl`
+  reads and behavioural sampling; `privacyMode: 'off'` belongs only on `off`
+  verify telemetry and never on challenge requests or `full`/`minimal`.
 - **Localization.** Every visible string, `aria-label` and `title` must come from
   the i18n dictionaries. Keep `zh-CN` and `en-US` keys and `{placeholders}` in
   sync. Avoid mixed-language copy in either dictionary. Known error codes are
@@ -70,9 +77,9 @@ with `npm pack` on Node 20.x, 22.x and 24.x.
   tokens. Keep legacy token names working. `style.css` must remain
   self-contained and scoped under `.kestrel-captcha`.
 - **Tests.** Add or update tests for protocol validation, request building,
-  telemetry limits, localization and pure helpers. The current suite also
-  audits component templates for hardcoded copy, remote imports and stable
-  hooks; keep it passing.
+  telemetry limits, localization, pure helpers and component/jsdom behaviour.
+  The suite also audits component templates for hardcoded copy, remote imports,
+  image bindings and stable hooks; keep it passing.
 - **Examples.** [examples/vue-quickstart](examples/vue-quickstart) is a
   reference app. It is not built by the SDK test suite, so keep it in sync when
   a public prop, event or type changes.
@@ -83,8 +90,8 @@ Documentation is bilingual and mirrors by file:
 
 - root: [README.md](README.md) and [README.zh-CN.md](README.zh-CN.md);
 - guides: `docs/API.md`, `docs/INTEGRATION.md`, `docs/THEMING.md`,
-  `docs/PROTOCOL.md`, `docs/FAQ.md`, `docs/ROADMAP.md` and their counterparts in
-  `docs/zh-CN/`;
+  `docs/LOGIN_PATTERNS.md`, `docs/PROTOCOL.md`, `docs/FAQ.md`,
+  `docs/ROADMAP.md` and their counterparts in `docs/zh-CN/`;
 - example guide: [examples/README.md](examples/README.md) and
   [examples/README.zh-CN.md](examples/README.zh-CN.md).
 

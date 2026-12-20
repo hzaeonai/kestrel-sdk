@@ -14,6 +14,13 @@ const sources = new Map(
   componentFiles.map((name) => [name, readFileSync(join(componentsDir, name), 'utf8')]),
 );
 const styles = readFileSync(join(sdkRoot, 'src', 'styles.css'), 'utf8');
+const composablesDir = join(sdkRoot, 'src', 'composables');
+const composables = new Map(
+  readdirSync(composablesDir)
+    .filter((name) => name.endsWith('.ts'))
+    .sort()
+    .map((name) => [name, readFileSync(join(composablesDir, name), 'utf8')]),
+);
 
 function templateOf(source: string): string {
   const match = source.match(/<template>([\s\S]*)<\/template>/);
@@ -55,7 +62,9 @@ describe('component template locale audit', () => {
   it('never hardcodes visible attribute text (aria-label / title / alt / placeholder)', () => {
     for (const [name, source] of sources) {
       const template = templateOf(source);
-      for (const match of template.matchAll(/(?:^|\s)(aria-label|title|alt|placeholder)="([^"]*)"/g)) {
+      for (const match of template.matchAll(
+        /(?:^|\s)(aria-label|title|alt|placeholder)="([^"]*)"/g,
+      )) {
         expect(match[2], `${name} hardcodes ${match[1]}="${match[2]}"`).toBe('');
       }
     }
@@ -90,7 +99,7 @@ describe('KestrelCaptcha template contract', () => {
     expect(template).toContain('class="kestrel-captcha"');
     expect(template).toContain('class="k-card"');
     expect(template).toContain(':data-state="status"');
-    expect(template).toContain(':data-kestrel-ready="status === \'ready\' ? \'true\' : \'false\'"');
+    expect(template).toContain(":data-kestrel-ready=\"status === 'ready' ? 'true' : 'false'\"");
     expect(template).toContain(':data-locale="activeLocale"');
     expect(template).toContain(':data-interaction="challenge?.interaction"');
   });
@@ -110,13 +119,16 @@ describe('KestrelCaptcha template contract', () => {
   });
 
   it('passes the normalised active locale to every interaction and request', () => {
+    const session = composables.get('useCaptchaSession.ts') ?? '';
     expect(source).toContain('const activeLocale = computed(() => normalizeLocale(props.locale));');
     expect(template.match(/:locale="activeLocale"/g)).toHaveLength(6);
     expect(source).not.toContain(':locale="locale"');
     expect(source).not.toContain(':locale="props.locale"');
-    expect(source).toContain('locale: activeLocale.value,');
-    expect(source).toContain('getErrorMessage(code, activeLocale.value, requestError.message)');
-    expect(source).toContain("getErrorMessage('KESTREL_EXPIRED', activeLocale.value)");
+    expect(source).toContain('locale: activeLocale,');
+    expect(session).toContain('locale: locale.value,');
+    expect(session).toContain('getErrorMessage(code, locale.value, requestError.message)');
+    expect(session).toContain("getErrorMessage('KESTREL_EXPIRED', locale.value)");
+    expect(session).toContain('locale: () => locale.value,');
   });
 
   it('renders the timer and footer brand from localized copy', () => {
@@ -245,5 +257,131 @@ describe('styles contract', () => {
     // the drag travel math (rect.width - handleWidth) stays exact.
     expect(styles).toMatch(/\.k-slider-handle\s*\{[^}]*width:\s*48px;/);
     expect(styles).toMatch(/\.k-slider-railwrap\s*\{[^}]*right:\s*24px;[^}]*left:\s*24px;/s);
+  });
+
+  it('keeps visible keyboard focus indicators on the card and controls', () => {
+    expect(styles).toMatch(
+      /\.kestrel-captcha :focus-visible\s*\{[^}]*outline:\s*2px solid var\(--kst-focus\);/s,
+    );
+    expect(styles).toMatch(/\.kestrel-captcha :focus-visible\s*\{[^}]*outline-offset:\s*2px;/s);
+    expect(styles).toContain('.kestrel-captcha .k-card:focus-visible');
+    expect(styles).toContain('.kestrel-captcha .k-canvas--click:focus-visible');
+  });
+});
+
+describe('SDK security and wiring contracts', () => {
+  const captcha = sources.get('KestrelCaptcha.vue') ?? '';
+  const captchaTemplate = templateOf(captcha);
+  const numberPad = sources.get('NumberPadInteraction.vue') ?? '';
+  const numberPadTemplate = templateOf(numberPad);
+
+  it('only binds <img :src> to validated challenge image data URLs', () => {
+    let imageCount = 0;
+    for (const [name, source] of sources) {
+      const template = templateOf(source);
+      expect(template, name).not.toContain('v-html');
+      for (const match of template.matchAll(/<img\b[^>]*>/g)) {
+        imageCount += 1;
+        const tag = match[0];
+        expect(tag, name).toMatch(/:src="challenge\.images\.(background|piece|inner)"/);
+        expect(tag, name).not.toMatch(/\ssrc="/);
+      }
+    }
+    expect(imageCount).toBe(8);
+  });
+
+  it('collects number-pad pointer/click samples before submission', () => {
+    expect(numberPad).toContain("(event: 'pointer-sample', point: RelativePoint): void;");
+    expect(numberPad).toContain("(event: 'click-sample', sample: ClickSample): void;");
+    expect(numberPadTemplate).toContain('ref="rootEl"');
+    expect(numberPadTemplate).toContain('@pointerdown="onPointerDown"');
+    expect(numberPadTemplate).toContain('@pointermove="onPointerMove"');
+    expect(numberPadTemplate).toContain('@click="choose(value, $event)"');
+
+    const chooseStart = numberPad.indexOf('function choose(');
+    expect(chooseStart).toBeGreaterThan(-1);
+    const chooseEnd = numberPad.indexOf('\n}', chooseStart);
+    const chooseBody = numberPad.slice(chooseStart, chooseEnd);
+    const interactAt = chooseBody.indexOf("emit('interact')");
+    const clickAt = chooseBody.indexOf("emit('click-sample'");
+    const submitAt = chooseBody.indexOf("emit('submit'");
+    expect(interactAt).toBeGreaterThanOrEqual(0);
+    expect(clickAt).toBeGreaterThan(interactAt);
+    expect(submitAt).toBeGreaterThan(clickAt);
+  });
+
+  it('wires number-pad telemetry events on the parent card', () => {
+    const block = captchaTemplate.match(/<NumberPadInteraction[\s\S]*?\/>/)?.[0] ?? '';
+    expect(block).toContain('@interact="handleInteract"');
+    expect(block).toContain('@pointer-sample="handlePointerSample"');
+    expect(block).toContain('@click-sample="handleClickSample"');
+    expect(block).toContain('@submit="onInteractionSubmit"');
+  });
+
+  it('passes the validated requestTimeoutMs to both protocol requests', () => {
+    const session = composables.get('useCaptchaSession.ts') ?? '';
+    expect(captcha).toContain('requestTimeoutMs: 30000');
+    expect(captcha).toContain('normalizeRequestTimeoutMs(props.requestTimeoutMs)');
+    expect(captcha).toMatch(/requestTimeoutMs:\s*effectiveRequestTimeoutMs/);
+    expect(captcha).toContain('props.requestTimeoutMs');
+    expect(session.match(/timeoutMs: requestTimeoutMs\.value/g)).toHaveLength(2);
+  });
+
+  it('guards behavioural sampling and signals when telemetry is off', () => {
+    const session = composables.get('useCaptchaSession.ts') ?? '';
+    const telemetry = composables.get('useBehaviorTelemetry.ts') ?? '';
+    expect(captcha).toContain('normalizeTelemetryLevel(props.telemetryLevel)');
+    expect(captcha).toMatch(/telemetryLevel:\s*effectiveTelemetryLevel/);
+    expect(session).toContain('telemetryLevel: telemetryLevel.value,');
+    expect(session).toContain('telemetry: telemetry.snapshot(),');
+    expect((telemetry.match(/if \(!isActive\(\)\) return;/g) ?? []).length).toBeGreaterThanOrEqual(
+      4,
+    );
+    expect(telemetry).toContain('buildVerifyTelemetry({');
+    expect(telemetry).toContain('startTime: isActive ? interactionStartedAt : null,');
+    expect(telemetry).toContain('pointer: isActive ? pointerTrack : [],');
+    expect(telemetry).toContain('clicks: isActive ? clickTrack : [],');
+    expect(telemetry).toContain('endTime: isActive ? now() : undefined,');
+  });
+
+  it('delegates click selection, keyboard targeting and timers to one shared composable', () => {
+    const clickPad = composables.get('useClickPad.ts') ?? '';
+    for (const name of [
+      'ClickInteraction.vue',
+      'SequenceClickInteraction.vue',
+      'PairClickInteraction.vue',
+    ]) {
+      const component = sources.get(name) ?? '';
+      expect(component, name).toContain("from '../composables/useClickPad'");
+      expect(component, name).toContain('useClickPad<');
+      expect(component, name).not.toContain('setTimeout(');
+      expect(component, name).not.toContain('onBeforeUnmount');
+    }
+    expect((clickPad.match(/setTimeout\(/g) ?? []).length).toBe(1);
+    expect(clickPad).toContain('onBeforeUnmount');
+    expect(clickPad).toContain('replaceOnPick');
+    expect(clickPad).toContain('submitDelayMs');
+  });
+
+  it('keeps request lifecycle wiring out of the root SFC', () => {
+    const session = composables.get('useCaptchaSession.ts') ?? '';
+    expect(captcha).not.toContain('new AbortController');
+    expect(captcha).not.toContain('setTimeout(');
+    expect(captcha).not.toContain('setInterval(');
+    expect(session).toContain('new AbortController');
+    expect(session).toContain('setTimeout(');
+    expect(session).toContain('useCountdown({ onExpire: expireCurrentChallenge })');
+    expect(session).toContain('useModalFocus({ cardEl })');
+  });
+
+  it('never persists tickets or logs them from any SDK source file', () => {
+    const topLevel = readdirSync(join(sdkRoot, 'src'))
+      .filter((name) => name.endsWith('.ts'))
+      .map((name) => readFileSync(join(sdkRoot, 'src', name), 'utf8'));
+    const allSources = [...topLevel, ...sources.values(), ...composables.values()];
+    for (const text of allSources) {
+      expect(text).not.toMatch(/\blocalStorage\b|\bsessionStorage\b|document\.cookie/);
+      expect(text).not.toMatch(/\bconsole\.(log|warn|error|info|debug)\b/);
+    }
   });
 });

@@ -43,16 +43,66 @@ export function toNormalizedPoint(
 }
 
 /** Convert a viewport coordinate into a clamped 0..1 point relative to `rect`. */
-export function toRelativePoint(
-  clientX: number,
-  clientY: number,
-  rect: RectLike,
-): RelativePoint {
+export function toRelativePoint(clientX: number, clientY: number, rect: RectLike): RelativePoint {
   const width = Number.isFinite(rect.width) && rect.width > 0 ? rect.width : 0;
   const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 0;
   const x = width > 0 ? clamp01((clientX - rect.left) / width) : 0;
   const y = height > 0 ? clamp01((clientY - rect.top) / height) : 0;
   return { x, y };
+}
+
+/** Minimal activation info needed to derive a click-sample coordinate. */
+export interface ClickSampleEventLike {
+  /** `MouseEvent.detail`: 0 for keyboard/screen-reader/programmatic activation. */
+  detail?: number;
+  clientX?: number;
+  clientY?: number;
+}
+
+/**
+ * Resolve one click sample relative to the current challenge root (`0..1`,
+ * clamped). Pointer clicks use the event viewport coordinates. Keyboard
+ * Enter/Space (and screen-reader/programmatic) activation arrives as a click
+ * with `detail === 0` and synthetic `0,0` coordinates, so it uses the centre
+ * of the activated key/button instead when both rectangles are measurable.
+ * Missing/zero-sized layout information falls back to the root centre; no
+ * extra samples are invented.
+ */
+export function resolveClickSamplePoint(
+  event: ClickSampleEventLike,
+  rootRect: RectLike | null | undefined,
+  targetRect?: RectLike | null,
+): RelativePoint {
+  const root =
+    rootRect &&
+    Number.isFinite(rootRect.width) &&
+    Number.isFinite(rootRect.height) &&
+    rootRect.width > 0 &&
+    rootRect.height > 0
+      ? rootRect
+      : null;
+  const keyboard = (event.detail ?? 0) === 0;
+
+  if (keyboard) {
+    if (
+      root &&
+      targetRect &&
+      Number.isFinite(targetRect.width) &&
+      Number.isFinite(targetRect.height) &&
+      targetRect.width > 0 &&
+      targetRect.height > 0
+    ) {
+      return toRelativePoint(
+        targetRect.left + targetRect.width / 2,
+        targetRect.top + targetRect.height / 2,
+        root,
+      );
+    }
+    return { x: 0.5, y: 0.5 };
+  }
+
+  if (!root) return { x: 0.5, y: 0.5 };
+  return toRelativePoint(event.clientX ?? 0, event.clientY ?? 0, root);
 }
 
 /** Slide progress in [0,1] → answer.x in [0,10000]; shared by drags and keyboard steps. */
@@ -113,7 +163,10 @@ export function sampleTrack<T>(points: readonly T[], maxPoints = 256): T[] {
   const sampled: T[] = [];
   for (let i = 0; i < limit; i += 1) {
     const index = Math.round((i * (points.length - 1)) / (limit - 1));
-    if (sampled.length === 0 || index !== Math.round(((i - 1) * (points.length - 1)) / (limit - 1))) {
+    if (
+      sampled.length === 0 ||
+      index !== Math.round(((i - 1) * (points.length - 1)) / (limit - 1))
+    ) {
       sampled.push(points[index]);
     }
   }

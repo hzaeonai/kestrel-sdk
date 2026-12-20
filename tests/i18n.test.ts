@@ -76,7 +76,9 @@ describe('copy dictionary parity and purity', () => {
 
   it('has identical, non-empty keys in both locales', () => {
     expect(Object.keys(en).sort()).toEqual([...keys].sort());
-    expect(Object.keys(CAPTCHA_COPY['zh-CN']).sort()).toEqual(Object.keys(CAPTCHA_COPY['en-US']).sort());
+    expect(Object.keys(CAPTCHA_COPY['zh-CN']).sort()).toEqual(
+      Object.keys(CAPTCHA_COPY['en-US']).sort(),
+    );
     for (const key of keys) {
       expect(typeof zh[key], `zh.${key}`).toBe('string');
       expect(typeof en[key], `en.${key}`).toBe('string');

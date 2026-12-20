@@ -1,14 +1,14 @@
 <div align="center">
   <p><strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
   <h1>Kestrel Vue 3 SDK</h1>
-  <p><strong>Risk-adaptive human verification for Vue 3</strong> — one typed component that renders server-issued challenges, collects bounded interaction telemetry, and hands your backend a one-time ticket to consume before a sensitive action.</p>
+  <p><strong>Risk-adaptive human verification for Vue 3</strong> — one typed component that renders server-issued challenges, collects bounded interaction telemetry, and hands your backend a short-lived ticket that is single-use by default or has a server-configured, bounded retry budget.</p>
   <h3>Versions &amp; compatibility</h3>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2563EB.svg" alt="License: Apache-2.0"></a>&nbsp;
     <a href="#installation"><img src="https://img.shields.io/badge/Vue-3.2%2B-42B883.svg" alt="Vue 3.2+"></a>&nbsp;
     <a href="#typescript-usage"><img src="https://img.shields.io/badge/TypeScript-typed-3178C6.svg" alt="TypeScript typed"></a>&nbsp;
     <a href="#features"><img src="https://img.shields.io/badge/runtime%20deps-0-111827.svg" alt="Runtime dependencies: 0"></a>&nbsp;
-    <a href="#development-and-testing"><img src="https://img.shields.io/badge/tests-76%20passing-079455.svg" alt="Tests: 76 passing"></a>
+    <a href="#development-and-testing"><img src="https://img.shields.io/badge/tests-174%20passing-079455.svg" alt="Tests: 174 passing"></a>
   </p>
   <p>
     <a href="docs/screenshots/en/sdk-banner.png"><img src="docs/screenshots/en/sdk-banner.png" alt="Kestrel Vue 3 SDK — one component for six challenge types, strict zh-CN/en-US localization and accessible interactions"></a>
@@ -49,7 +49,7 @@
     <td align="center" width="50%">
       <img src="docs/screenshots/en/widget-success.png" width="420" alt="The Kestrel success state with a green check mark and a verified message." />
       <br />
-      <sub><strong>Success</strong> — a one-time ticket is ready for your backend.</sub>
+      <sub><strong>Success</strong> — a short-lived ticket is ready for your backend.</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/en/widget-error.png" width="420" alt="The Kestrel error state with a localized message and a retry button." />
@@ -67,12 +67,27 @@
 - **Server-driven and risk-adaptive.** The server decides whether to issue a
   challenge or silently allow the request, which type and recipe to use, and
   which images and prompt to return. The SDK renders exactly what it receives.
+- **Strict image allowlist.** Challenge images must be embedded PNG, JPEG or
+  WebP Base64 data URLs. The SDK validates MIME type, canonical Base64,
+  whitespace/control characters and a per-image limit of 2,000,000 characters,
+  normalizes `image/jpg` to `image/jpeg`, and rejects remote or protocol-relative
+  URLs, `javascript:`, SVG/HTML, `data:text`, malformed and oversized values with
+  a transport `KESTREL_BAD_RESPONSE`. Every `<img :src>` is bound to a validated
+  `images` entry; there is no `v-html`.
 - **Accessible by default.** Pointer, touch and keyboard operation, visible focus
   rings, ARIA roles and value text, polite live regions, modal focus trapping and
   `prefers-reduced-motion` support.
-- **Privacy-first telemetry.** Bounded pointer and click samples plus
-  non-invasive environment signals. The SDK never reads form values, page text,
-  storage contents or third-party state.
+- **Consistent interaction evidence.** Pointer and click samples feed `track.v1`
+  in `full`/`minimal`; every `SHAPE_COUNT` key activation records a click
+  (keyboard activation uses the key centre), so a number-pad pick carries a
+  click and positive `durationMs`. `off` sends neither.
+- **Privacy controls with bounded telemetry.** `full` and `minimal` collect
+  bounded pointer/click samples and environment signals. `off` reads no
+  `navigator`, `screen`, `window` or `Intl` values, records no pointer, click or
+  duration data, and sends empty signals with `privacyMode: 'off'` on verify.
+  `privacyMode` is forgeable and only reduces behavioural evidence; answer,
+  risk, rate-limit and license checks still apply. The SDK never reads form
+  values, page text, storage contents or third-party state.
 - **Localized end to end.** `zh-CN` and `en-US` dictionaries cover every visible
   string and accessible label. The normalized locale is also sent in the
   challenge request so the server prompt matches the card.
@@ -84,11 +99,14 @@
 - **Themeable and self-contained.** Light and dark token sets, overrideable
   `--kst-*` CSS variables and stable class hooks. No remote fonts, images, CDNs
   or runtime dependencies — Vue is the only peer.
-- **Predictable lifecycle.** A 15-second request timeout, abort-on-change,
-  auto-refresh for mismatch and expiry, and explicit retry states for risk,
-  rate-limit, license and transport problems.
+- **Predictable lifecycle and configurable timeout.** `requestTimeoutMs`
+  defaults to 30,000 ms for each challenge and verify request; valid values are
+  1000–120000 ms and invalid values fall back to 30,000 ms. The component also
+  has abort-on-change, auto-refresh for mismatch and expiry, and explicit retry
+  states for risk, rate-limit, license and transport problems.
 - **Typed and testable.** Strict TypeScript, ESM and UMD bundles, declarations
-  for every export, and 76 unit tests in the repository.
+  for every export, component/jsdom tests, and 174 tests across
+  15 files.
 
 ## Supported challenge types
 
@@ -159,9 +177,16 @@ function onVerified(event: VerifiedEvent) {
   ticket.value = event.ticket;
 }
 
-async function onLoginFailed() {
-  // The backend consumes the ticket before checking credentials, even when the
-  // password is wrong. Discard the used ticket and request a new challenge.
+function retryRemaining(response: Response): number {
+  const raw = response.headers.get('X-Kestrel-Ticket-Retry-Remaining');
+  const value = raw === null ? 0 : Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+async function onLoginFailed(response: Response) {
+  // The server can restore the same ticket only for a final HTTP 401 with
+  // unspent retry budget. Keep it and let the user re-enter the password.
+  if (response.status === 401 && retryRemaining(response) > 0) return;
   ticket.value = '';
   await captcha.value?.reset();
 }
@@ -181,32 +206,51 @@ async function onLoginFailed() {
 Import the stylesheet once in your application entry, for example
 `import '@kestrel/vue3/style.css'` in `main.ts`. The complete login flow, including
 ticket handling and the locale switcher, is in
-[examples/vue-quickstart/src/App.vue](examples/vue-quickstart/src/App.vue).
+[examples/vue-quickstart/src/App.vue](examples/vue-quickstart/src/App.vue). For
+inline versus submit-then-modal flows, see
+[docs/LOGIN_PATTERNS.md](docs/LOGIN_PATTERNS.md).
 
 ## Backend contract
 
 The SDK is **client-only**. It talks to the Kestrel server at `apiBase` and your
 own backend; it never checks credentials itself.
 
-![Kestrel Vue 3 SDK backend contract: request a challenge, submit verification + telemetry, pass the one-time ticket to your backend, consume it before checking credentials](docs/diagrams/en/backend-contract.png)
+![Kestrel Vue 3 SDK backend contract: request a challenge, submit verification + telemetry, hand the ticket to your backend, consume each attempt before checking credentials](docs/diagrams/en/backend-contract.png)
 
 1. The component requests a challenge with `scene`, `locale` and environment
    signals. The server may instead answer `ALLOW` with a ticket (silent pass);
    the component emits `verified` in that case too.
 2. The user completes the challenge. The SDK sends `challengeId`, `answer` and
-   `track.v1` telemetry to `/v1/verify` and receives a one-time ticket on `PASS`.
+   `track.v1` telemetry to `/v1/verify` and receives a short-lived ticket on `PASS`.
 3. Your backend sends the ticket to the Kestrel server's ticket-verification
    integration **before** checking the password or performing the protected
-   action. The ticket is single-use, time-limited and bound to the same `scene`
-   string. The Kestrel Spring Boot starter reads the `X-Kestrel-Ticket` header by
-   convention.
-4. A failed business request still consumes the ticket. Clear your stored ticket
-   and call `reset()` before the next attempt.
+   action. The ticket is time-limited and bound to the same `scene`. It is
+   single-use by default: the Spring Boot starter's `@KestrelProtected`
+   `retryableAttempts` defaults to `1`, and `KestrelVerifier.verifyTicket`
+   remains strictly single-use. A server may explicitly opt into a finite
+   budget (the login example configures `3`), which allows at most that many
+   protected requests with the same ticket. The starter reads
+   `X-Kestrel-Ticket` by convention.
+4. After consuming a ticket, the starter returns
+   `X-Kestrel-Ticket-Retry-Remaining` on its response (for `N=3`: `2`, `1`,
+   `0`; single-use/default: `0`). Only a final HTTP `401`
+   with an unexpired ticket and remaining budget `> 0` restores the same
+   ticket: keep it, focus the password field and retry without a new challenge.
+   If the header is `0` or missing, or the failure is not a `401` (including
+   `403 KESTREL_INVALID_TICKET` / `KESTREL_REQUIRED`, rate limits and server
+   errors), the ticket is invalid or exhausted: clear it and call `reset()`.
+   Expiry, a wrong scene, a network error or an ambiguous request has the same
+   outcome. Clear the ticket after success too. Cross-origin browsers can read
+   the header only when the backend exposes it with
+   `Access-Control-Expose-Headers`. A retry budget never replaces account/IP
+   rate limiting or lockout.
 
 The SDK never calls your login endpoint, never validates a ticket, and never
 logs tickets or answers. See [docs/INTEGRATION.md](docs/INTEGRATION.md) for a
 worked backend example and [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire
-contract. The server itself is not part of this Apache-2.0 repository.
+contract. [docs/LOGIN_PATTERNS.md](docs/LOGIN_PATTERNS.md) compares inline and
+deferred modal flows and explains the retry boundary. The server itself is not
+part of this Apache-2.0 repository.
 
 ## Props
 
@@ -222,16 +266,19 @@ contract. The server itself is not part of this Apache-2.0 repository.
 | `appearance` | `'light' \| 'dark'` | `'light'` | Light or dark `--kst-*` token set. Sets `data-appearance` on the root. |
 | `preferredType` | `ChallengeType` | — | Lab/test hint, sent only when provided. The server considers it only when its operator policy allows preference for that scene (for example the exact `demo` scene of a lab) and an eligible recipe exists; it never overrides risk or server policy. Omit it from production login/action flows. |
 | `preferredRecipe` | `string` | — | Lab/test recipe hint, sent only when provided. Subject to the same scene/eligibility rules as `preferredType`; omit from production login/action flows. |
-| `telemetryLevel` | `'full' \| 'minimal'` | `'full'` | `minimal` keeps only `webdriver`, `language` and `timezone` in the signal object. Pointer and click samples are still sent. |
+| `telemetryLevel` | `'full' \| 'minimal' \| 'off'` | `'full'` | `minimal` keeps only `webdriver`, `language` and `timezone` in the signal object; pointer and click samples are still sent. `off` reads no environment signals or samples and sends `privacyMode: 'off'` on verify. |
+| `requestTimeoutMs` | `number` | `30000` | Timeout in milliseconds for each challenge and verify request. Valid range `1000..120000` inclusive; other values fall back to `30000`. Direct helper calls without `timeoutMs` still default to `15000`. |
 | `autoLoad` | `boolean` | `true` | `false` shows a start button first. In modal mode the challenge loads when `open()` is called. |
 | `headers` | `Record<string, string>` | — | Extra headers merged over the default `Accept` / `Content-Type` headers. Never put secrets in a browser bundle. |
 
 Request defaults: `POST`, JSON, `Accept: application/json`,
 `Content-Type: application/json`, `credentials: 'same-origin'`, `cache: 'no-store'`,
-and a 15-second `AbortController` timeout. Request-affecting prop changes
+and the normalized `requestTimeoutMs` (default 30,000 ms) passed to both
+endpoints. Direct `postJson` / request-helper calls with no `timeoutMs` still
+use their 15,000 ms default. Request-affecting prop changes
 (`apiBase`, `scene`, `siteKey`, `theme`, `locale`, `preferredType`,
-`preferredRecipe`, `telemetryLevel`, `autoLoad`, `headers`) abort in-flight work,
-reset state, and reload when `autoLoad` is enabled.
+`preferredRecipe`, `telemetryLevel`, `requestTimeoutMs`, `autoLoad`, `headers`)
+abort in-flight work, reset state, and reload when `autoLoad` is enabled.
 
 ## Events
 
@@ -252,7 +299,7 @@ tickets or answers.
 | Member | Signature | Description |
 |---|---|---|
 | `refresh` | `() => Promise<void>` | Clear the ticket, answer and error, then load a new challenge. |
-| `reset` | `() => Promise<void>` | Same as `refresh`. Call after any failed business request that may have consumed the ticket. |
+| `reset` | `() => Promise<void>` | Same as `refresh`. Call after the server's retry budget is exhausted or a failure rejects the ticket; see the backend contract. |
 | `open` | `() => void` | Modal only: show the dialog and load a challenge when idle, in error or blocked. |
 | `close` | `() => void` | Modal only: close the dialog. Ignored while verifying; emits `closed` and restores focus. |
 | `getState` | `() => KestrelCaptchaState` | Snapshot of `{ status, challengeId, type, interaction, prompt, ticket, expiresIn, secondsRemaining, error, answer }`. |
@@ -291,7 +338,9 @@ The full type surface is documented in [docs/API.md](docs/API.md).
 - **Count (`SHAPE_COUNT` / `number`).** The keypad renders `1..params.maxValue`
   (default 8, clamped to 1–10). Choosing a key submits `{ kind: 'number', value }`
   immediately; the pad contains native buttons and works with standard keyboard
-  activation.
+  activation. Each key activation also records one click sample, using the
+  activated key's centre for keyboard activation, so `full` and `minimal`
+  submissions carry a click and positive `durationMs`. `off` records neither.
 
 Prompt text is live-announced with `aria-live="polite"`. Slide and rotate use
 `role="slider"` with localized value text; click, sequence and pair canvases
@@ -308,10 +357,11 @@ users get the same interactions with animations collapsed. See
 
 | Field | Contents | Limits |
 |---|---|---|
-| `durationMs` | Milliseconds from the first interaction to submission. | Rounded, non-negative. Near zero for a number-pad pick, which records no pointer or click samples. |
+| `privacyMode` | Present only for `telemetryLevel="off"`, with the value `'off'`. | Absent from `full` and `minimal` payloads. |
+| `durationMs` | Milliseconds from the first interaction to submission. | Rounded, non-negative. `0` only when no interaction was recorded or telemetry is `off`; an immediate keyboard submission still carries at least `1` ms. |
 | `pointer` | `{ x, y, t }` samples relative to the canvas in `0..1`; `t` is milliseconds since the first interaction. | Evenly down-sampled to at most **256** points, keeping the first and last. |
 | `clicks` | `{ x, y, t, n }` samples relative to the canvas; `n` is a one-based click index. | Only the latest **32** are kept. |
-| `signals` | Environment signals, described below. | `minimal` keeps three fields. |
+| `signals` | Environment signals, described below. | `minimal` keeps three fields; `off` sends `{}`. |
 | `locale` | Normalized `zh-CN` or `en-US` for the attempt. | — |
 
 `full` signals include `webdriver`, `languages`, `language`, `platform`,
@@ -324,20 +374,37 @@ short list of fixed helper categories (`playwright`, `webdriver-globals`,
 browser global helper names; raw values and property contents are never read.
 These hints are optional, forgeable and may be absent for stealth or OS-level
 automation; they are a supplemental risk hint, not proof that a visitor is a
-bot. `minimal` mode omits `automationHints`. The same signal shape is also
+bot. `minimal` and `off` omit `automationHints`. The same signal shape is also
 included in the challenge request.
 
-The SDK reads only the values listed above (from `navigator`, `screen`, `window`,
-the fixed automation-helper presence check, `Intl` and `performance`). It does **not** read form fields, input values, page
+`telemetryLevel="off"` is an explicit privacy opt-out. The SDK does not read
+`navigator`, `screen`, `window` or `Intl`, does not buffer pointer or click
+samples, and does not start the interaction clock. The challenge request sends
+`client.signals: {}`, no `automationHints`, and the fixed placeholder
+`client.timezone: "UTC"` (the normalized locale is still sent). Verify telemetry
+keeps the `track.v1` envelope with top-level `privacyMode: 'off'`,
+`durationMs: 0`, `pointer: []`, `clicks: []`, `signals: {}` and `locale`;
+challenge requests never include `privacyMode`. The server recognises the
+marker so absent behavioural evidence alone does not block verification, but
+answer validation, rate limits, license checks and other risk signals still
+apply. `privacyMode` is client-supplied and forgeable, and `off` cannot report
+`webdriver` or automation hints. It only reduces behavioural evidence — it is
+not authentication.
+
+In `full` and `minimal` modes the SDK reads only the values listed above (from
+`navigator`, `screen`, `window`, the fixed automation-helper presence check,
+`Intl` and `performance`). It does **not** read form fields, input values, page
 text, storage contents, cookies or any third-party state, and it makes no calls
 to analytics, fonts, CDNs or other origins. Requests go only to `apiBase`.
-Challenge images are data URLs returned by that server. `headers` exists for
-integration needs such as an authorization or CSRF header; do not place secrets
-in a browser bundle.
+Challenge images must be embedded PNG/JPEG/WebP Base64 data URLs that pass the
+strict allowlist; see [docs/PROTOCOL.md](docs/PROTOCOL.md#sdk-side-response-validation).
+`headers` exists for integration needs such as an authorization or CSRF header;
+do not place secrets in a browser bundle.
 
-Browser signals and telemetry are attacker-controlled. They are risk features,
-never authentication credentials. Limits are enforced by the SDK and re-checked
-by the server; see [docs/PROTOCOL.md](docs/PROTOCOL.md#telemetry-trackv1).
+Browser signals and telemetry (including `privacyMode`) are attacker-controlled.
+They are risk features, never authentication credentials. Limits are enforced by
+the SDK and re-checked by the server; see
+[docs/PROTOCOL.md](docs/PROTOCOL.md#telemetry-trackv1).
 
 ## Theming
 
@@ -441,7 +508,14 @@ The package targets modern evergreen browsers with native ES2020, Pointer
 Events, `AbortController` and `fetch`: current Chrome, Edge, Firefox and Safari
 on desktop and mobile. Internet Explorer 11 is not supported. The SDK uses
 Pointer Events for drag and touch, so older embedded webviews without them are
-not supported. The unit suite runs in Node; it does not drive a real browser.
+not supported. The automated suite includes Node unit tests, jsdom component
+tests, a real-Chrome Playwright browser suite (11 scenarios / 375 assertions:
+keypad sampling, `off` privacy, blocked image URLs, modal focus/Escape/scroll,
+responsive layouts and timeout) and axe-core WCAG 2 A/AA audits of three light
+states (0 violations on release). See [CONTRIBUTING.md](CONTRIBUTING.md) for
+the configured checks. Automated checks do not replace testing your target
+browser/assistive-technology matrix; Firefox/Safari and dark-theme axe states
+are not covered by this suite.
 
 **SSR:** the component is browser-only in practice. It uses `Teleport`, pointer
 measurement and per-instance random IDs, so server-rendered markup should not be
@@ -476,40 +550,81 @@ function onFailed(event: FailedEvent) {
 ```
 
 Other exported types include `KestrelCaptchaProps`, `KestrelCaptchaState`,
-`CaptchaErrorEvent`, `LoadedEvent`, `ChallengeData`, `AllowData`,
+`CaptchaErrorEvent`, `LoadedEvent`, `TelemetryLevel`, `TelemetryInput`,
+`VerifyTelemetryInput`, `ClickSampleEventLike`, `ChallengeData`, `AllowData`,
 `ChallengeResponse`, `ChallengeRequest`, `ChallengeParams`, `CaptchaAnswer`,
-`Telemetry`, `VerifyRequest`, `ApiErrorPayload` and `KestrelRequestError`, plus
-the constants `SDK_VERSION` and `API_VERSION`. Pure helpers such as
-`buildChallengeRequest`, `parseChallengeResponse`, `isCaptchaAnswer`,
-`serializeAnswer`, `normalizeLocale` and `collectSignals` are exported for tests
-and custom integrations; [docs/API.md](docs/API.md) lists every export.
+`Telemetry`, `VerifyRequest`, `ApiErrorPayload` and `KestrelRequestError`.
+Exported constants include `SDK_VERSION`, `API_VERSION`,
+`DEFAULT_REQUEST_TIMEOUT_MS`, `MIN_REQUEST_TIMEOUT_MS`,
+`MAX_REQUEST_TIMEOUT_MS`, `TELEMETRY_LEVELS`, `OFF_TELEMETRY_TIMEZONE` and
+`MAX_IMAGE_DATA_URL_LENGTH`. Pure helpers such as `buildChallengeRequest`,
+`parseChallengeResponse`, `parseImageDataUrl`, `isCaptchaAnswer`,
+`serializeAnswer`, `normalizeRequestTimeoutMs`, `normalizeTelemetryLevel`,
+`buildVerifyTelemetry`, `resolveClickSamplePoint`, `normalizeLocale` and
+`collectSignals` are exported for tests and custom integrations;
+[docs/API.md](docs/API.md) lists every export.
 
 ## Development and testing
 
 ```bash
 npm ci
-npm test             # 76 tests in 6 files (Vitest, Node environment)
-npm run typecheck    # vue-tsc --noEmit
-npm run build        # typecheck + ESM/UMD + declarations + CSS + dist check
-npm run check:dist   # verify the built package shape
+npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome
 npm pack             # runs prepack -> build, then writes kestrel-vue3-1.0.0.tgz
 ```
 
-The current suite has 76 passing tests: protocol and client (19), utils (17),
-internationalization (12), template audit (12), telemetry (10) and request
-  building (5), telemetry (11, including the `automationHints` case). Verified locally with Node 24.16.0. The CI workflow runs `npm ci`,
-`npm test`, `npm run typecheck`, `npm run build` and `npm pack` on Node 20.x,
-22.x and 24.x. Browser end-to-end tests and server tests are not part of this
-repository; the protocol and telemetry tests here are unit tests.
+`npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome` is the repository's quality gate; see
+[CONTRIBUTING.md](CONTRIBUTING.md) and `package.json` for the exact scripts it
+expands to. The current suite reports 174 passing tests across
+15 files, including Node protocol/telemetry tests and jsdom component tests.
+The browser command launches Vite's harness against a locally installed
+Chrome/Chromium (`KESTREL_E2E_CHROME`/`CHROME_PATH` overrides discovery;
+`--require-chrome` makes a missing browser a failure instead of a clear skip)
+and runs `axe-core` tags `wcag2a,wcag2aa`; coverage thresholds are 90%
+statements/functions/lines and 80% branches (actual 96.11/96.38/96.11/88.42).
+CI targets Node 20.x, 22.x and 24.x and runs the browser step with
+`--require-chrome` on Ubuntu's preinstalled Chrome. Local Windows Chrome 159
+results are recorded in CHANGELOG; GitHub-hosted CI has not been observed here.
+Automated checks do not replace testing your own supported browsers and
+assistive technologies.
 
 The built `dist/` contains `kestrel-vue3.js` (ESM), `kestrel-vue3.umd.cjs` (UMD),
 `index.d.ts` and related declarations, and `style.css`. Run
 `npm run build` from a clean checkout before consuming the local `file:../..`
-dependency used by the example.
+dependency used by the example. Recorded release sizes are
+88,118 bytes for the ESM bundle, 66,398 bytes for the UMD bundle,
+23,582 bytes for the stylesheet and 77,047 bytes for the tarball.
 
 ## Repository layout
 
-![Kestrel Vue 3 SDK repository layout: source and tests, docs and examples, package/build configuration, entry READMEs, community/security policies, license and notices](docs/diagrams/en/sdk-repository-map.png)
+```text
+kestrel-sdk/                public SDK repository · Apache-2.0
+├─ .github/                 CI, issue forms and pull-request template
+├─ docs/                    English developer guides
+│  ├─ zh-CN/                Chinese mirrors of the guides
+│  ├─ screenshots/          widget screenshots (en, zh-CN)
+│  └─ diagrams/             generated backend-contract diagrams (en, zh-CN)
+├─ examples/                Vue quickstart and bilingual guides
+│  ├─ vue-quickstart/       Vite + Vue 3 login example
+│  ├─ README.md             how to run the example
+│  └─ README.zh-CN.md       Chinese example guide
+├─ scripts/                 built-output checks
+├─ src/                     Vue components, protocol client, i18n, telemetry, styles
+├─ tests/                   Vitest unit tests
+├─ package.json             package metadata, scripts and exports
+├─ package-lock.json        locked development dependencies
+├─ vite.config.ts           ESM + UMD library build and Vitest configuration
+├─ tsconfig.json            strict TypeScript configuration
+├─ tsconfig.build.json      build-only TypeScript configuration
+├─ CHANGELOG.md             release history
+├─ CODE_OF_CONDUCT.md       community expectations
+├─ CONTRIBUTING.md          contribution workflow
+├─ LICENSE                  Apache License 2.0
+├─ NOTICE                   trademark and bundled-asset notes
+├─ README.md                this file
+├─ README.zh-CN.md          Chinese README
+├─ SECURITY.md              private vulnerability reporting
+└─ SUPPORT.md               support routes
+```
 
 The SDK is Apache-2.0 and client-only. The Kestrel server, admin console, risk
 engine and commercial docs are separate and are not part of this repository.
@@ -520,9 +635,10 @@ engine and commercial docs are separate and are not part of this repository.
 |---|---|
 | [docs/API.md](docs/API.md) | Complete props, events, exposed methods, types, exports and accessibility notes |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | Vanilla and Vue 3 setup, login flow, backend example, modal mode, theming, locale and Nuxt/SSR |
+| [docs/LOGIN_PATTERNS.md](docs/LOGIN_PATTERNS.md) | Inline vs submit-then-modal flows, Passkey/MFA/SSO and sensitive-action patterns, ticket retry boundaries |
 | [docs/THEMING.md](docs/THEMING.md) | Every `--kst-*` token (light and dark), class hooks, sizing, motion and screenshot notes |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | `/v1` request and response shapes, `track.v1` telemetry, error codes, tickets, samples and versioning |
-| [docs/FAQ.md](docs/FAQ.md) | CORS, mixed content, loading failures, 403/429, locale, Vue/SSR, telemetry and ticket reuse |
+| [docs/FAQ.md](docs/FAQ.md) | CORS, mixed content, loading failures, 403/429, locale, Vue/SSR, telemetry off, image URLs, timeouts and ticket reuse |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Non-binding ideas for future releases |
 | [docs/README.md](docs/README.md) | Documentation index |
 | [examples/README.md](examples/README.md) | Running the Vite + Vue example |

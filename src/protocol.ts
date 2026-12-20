@@ -2,7 +2,8 @@
  * Runtime guard rails for the Kestrel `1.0` protocol. Server payloads are
  * untrusted: parsers validate required fields, drop unknown params, apply
  * documented defaults and throw transport-level `KESTREL_BAD_RESPONSE` when
- * malformed. Answer helpers validate and detach data before `/v1/verify`.
+ * malformed. Challenge images are restricted to an embedded raster data-URL
+ * allowlist. Answer helpers validate and detach data before `/v1/verify`.
  */
 import { KestrelRequestError } from './errors';
 import {
@@ -90,6 +91,59 @@ export const TRANSPORT_ERROR_CODES: ReadonlySet<string> = new Set([
   'KESTREL_ABORTED',
 ]);
 
+/**
+ * Maximum length of one accepted challenge image data URL (prefix + base64
+ * payload, in characters). 2,000,000 characters is about 1.5 MB of decoded
+ * image bytes; the server's 2x-rendered JPEG backgrounds and transparent PNG
+ * assets are well below this cap while multi-megabyte payloads are rejected.
+ */
+export const MAX_IMAGE_DATA_URL_LENGTH = 2_000_000;
+
+/** Exact lowercase prefixes allowed for embedded challenge raster images. */
+const IMAGE_DATA_URL_PREFIX = /^data:image\/(png|jpeg|jpg|webp);base64,/;
+/** Strict standard Base64 alphabet, optional trailing padding only. */
+const BASE64_PAYLOAD = /^[A-Za-z0-9+/]+={0,2}$/;
+/** Standard Base64 alphabet in value order, used to validate unused padding bits. */
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/**
+ * Parse and validate an embedded raster image data URL from a challenge
+ * payload. Only `data:image/png;base64,...`, `data:image/jpeg;base64,...`
+ * (`image/jpg` is accepted and normalised to `image/jpeg`) and
+ * `data:image/webp;base64,...` are accepted. Remote/protocol-relative URLs,
+ * `javascript:`, SVG/HTML data URLs, whitespace or control characters,
+ * malformed/empty Base64 payloads and URLs longer than
+ * {@link MAX_IMAGE_DATA_URL_LENGTH} are rejected by returning `undefined`.
+ *
+ * The returned string is rebuilt from the canonical lowercase prefix and the
+ * validated payload, never returned verbatim, so callers only ever receive a
+ * known-safe `data:image/...;base64,...` value.
+ */
+export function parseImageDataUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length === 0) return undefined;
+  if (value.length > MAX_IMAGE_DATA_URL_LENGTH) return undefined;
+  // Reject whitespace, NUL and other ASCII control characters anywhere in the
+  // string (including line-wrapped or space-separated Base64 payloads).
+  // eslint-disable-next-line no-control-regex -- control characters are rejected on purpose
+  if (/[\s\u0000-\u001f\u007f]/.test(value)) return undefined;
+  const match = IMAGE_DATA_URL_PREFIX.exec(value);
+  if (!match) return undefined;
+  const payload = value.slice(match[0].length);
+  // Standard padded Base64 only: non-empty, whole 4-character blocks, valid
+  // alphabet and at most two trailing `=` characters.
+  if (payload.length === 0 || payload.length % 4 !== 0) return undefined;
+  if (!BASE64_PAYLOAD.test(payload)) return undefined;
+  // Reject non-canonical Base64 whose unused trailing bits are non-zero.
+  const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+  if (padding > 0) {
+    const lastValue = BASE64_ALPHABET.indexOf(payload[payload.length - padding - 1]);
+    const unusedBits = padding === 2 ? 0x0f : 0x03;
+    if ((lastValue & unusedBits) !== 0) return undefined;
+  }
+  const mime = match[1] === 'jpg' ? 'jpeg' : match[1];
+  return `data:image/${mime};base64,${payload}`;
+}
+
 /** Type guard for plain JSON objects (arrays and `null` are rejected). */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -152,16 +206,25 @@ function parseCanvas(value: unknown): ChallengeCanvas {
   return { width, height };
 }
 
-/** `background` is mandatory; `piece`/`inner` are kept only when non-blank. */
+/**
+ * `background` is mandatory and `piece`/`inner` are optional, but every
+ * supplied image must pass {@link parseImageDataUrl}. Invalid URLs throw a
+ * generic `KESTREL_BAD_RESPONSE` without echoing the untrusted value.
+ */
 function parseImages(value: unknown): ChallengeImages {
   if (!isRecord(value)) throw badResponse('Challenge images are missing.');
-  const background = nonEmptyString(value.background);
-  if (!background) throw badResponse('Challenge background image is missing.');
+  const background = parseImageDataUrl(value.background);
+  if (!background) throw badResponse('Challenge background image is missing or invalid.');
   const images: ChallengeImages = { background };
-  const piece = nonEmptyString(value.piece);
-  if (piece) images.piece = piece;
-  const inner = nonEmptyString(value.inner);
-  if (inner) images.inner = inner;
+  for (const key of ['piece', 'inner'] as const) {
+    const raw = value[key];
+    // Absent optional images are allowed; a present value must be a valid
+    // raster data URL (blank strings and other malformed values are rejected).
+    if (raw === undefined || raw === null) continue;
+    const image = parseImageDataUrl(raw);
+    if (!image) throw badResponse('Challenge image is missing or invalid.');
+    images[key] = image;
+  }
   return images;
 }
 
@@ -345,7 +408,9 @@ function validNormalizedCoordinate(value: unknown): value is number {
 }
 
 function validNormalizedPoint(value: unknown): value is NormalizedPoint {
-  return isRecord(value) && validNormalizedCoordinate(value.x) && validNormalizedCoordinate(value.y);
+  return (
+    isRecord(value) && validNormalizedCoordinate(value.x) && validNormalizedCoordinate(value.y)
+  );
 }
 
 /**

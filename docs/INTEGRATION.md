@@ -9,7 +9,9 @@ or another SSR framework.
 
 The SDK is client-only. You need a running Kestrel server (separately licensed)
 and your own application backend that consumes the one-time ticket. Neither is
-included in this repository.
+included in this repository. For choosing inline versus deferred modal login
+and for Passkey/WebAuthn, MFA/OTP, SSO/OIDC and sensitive-action strategies,
+see [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md).
 
 ## Prerequisites
 
@@ -87,6 +89,13 @@ const password = ref('');
 const ticket = ref('');
 const error = ref('');
 const busy = ref(false);
+const passwordInput = ref<HTMLInputElement | null>(null);
+
+function retryBudget(response: Response): number {
+  const raw = response.headers.get('X-Kestrel-Ticket-Retry-Remaining');
+  const value = raw === null ? 0 : Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
 
 function onVerified(event: VerifiedEvent) {
   ticket.value = event.ticket;
@@ -113,15 +122,23 @@ async function login() {
     });
 
     if (!response.ok) {
-      // The backend consumes the ticket before checking the password, so a
-      // failed login still used it up. Discard the ticket and get a fresh one.
+      // The starter restores the same ticket only for a final 401 with
+      // unspent budget. Keep it and focus the password field for a retry.
+      if (response.status === 401 && retryBudget(response) > 0) {
+        error.value = 'Incorrect password. Your verification is still valid; try again.';
+        passwordInput.value?.focus();
+        return;
+      }
+      // A 0/missing budget, 403, other failure or ambiguous result means the
+      // ticket is spent or rejected: clear it and request a new challenge.
       ticket.value = '';
       await captcha.value?.reset();
       error.value = 'Sign-in failed. Please complete the check again.';
       return;
     }
 
-    // Success: create the session, then navigate wherever you need to go.
+    // Success: the ticket is spent. Clear it and create the session.
+    ticket.value = '';
   } catch {
     // The request may have reached the backend, so the ticket may be spent.
     // Resetting is always safe; an unused ticket simply expires.
@@ -143,7 +160,7 @@ async function login() {
 
     <label>
       Password
-      <input v-model="password" type="password" autocomplete="current-password" />
+      <input ref="passwordInput" v-model="password" type="password" autocomplete="current-password" />
     </label>
 
     <KestrelCaptcha
@@ -172,12 +189,18 @@ Key points:
 - `verified` fires for a normal `PASS` and for an `ALLOW` silent pass. Handle both
   the same way: keep the ticket just long enough to send the protected request.
 - Send the ticket in a request header, not a query string, and never log it.
-- On **any** failed business request, clear the stored ticket and call `reset()`.
-  The ticket is consumed before the password is checked, so a wrong password
-  still spends it. A network failure is ambiguous; resetting is the safe choice.
-- After a successful login the ticket is spent too. If the page remains mounted
-  and may be used again, call `reset()` or remount the component before the next
-  verification.
+- Read the login response's `X-Kestrel-Ticket-Retry-Remaining` header. Keep the
+  ticket only on a final `401` with `> 0`: focus the password field and retry
+  without a new challenge. On a `401` with `0`/missing header, on any `403`
+  (including `KESTREL_INVALID_TICKET` and `KESTREL_REQUIRED`), on other
+  failures, or after a network error, clear the ticket and call `reset()`.
+  Expiry, a wrong scene or an exhausted budget also requires a fresh ticket.
+- A ticket is single-use by default. The starter's explicit `retryableAttempts`
+  budget is finite; never treat `401` as unlimited retry. Keep account/IP rate
+  limiting and lockout in place.
+- After a successful login the ticket is spent. Clear it. If the page remains
+  mounted and may be used again, call `reset()` or remount the component before
+  the next verification.
 - The `locale` prop in this snippet is static. See
   [Locale, title and appearance](#locale-title-and-appearance) for a switcher.
 
@@ -206,7 +229,8 @@ not an HTTP endpoint exported by this SDK):
 app.post('/api/login', async (req, res) => {
   const ticket = req.header('X-Kestrel-Ticket');
 
-  // 1. Consume the ticket FIRST. This is atomic and single-use.
+  // 1. Consume the ticket FIRST with a strict single-use integration.
+  // The Spring Boot starter can instead opt into a bounded retry budget.
   const verified = await consumeKestrelTicket(ticket, 'login');
   if (!verified) {
     return res.status(403).json({ code: 'KESTREL_INVALID_TICKET' });
@@ -231,8 +255,15 @@ Rules that matter:
 - **One action per ticket.** The action passed to the ticket consumer must equal
   the `scene` passed to `KestrelCaptcha`. A ticket for `login` cannot be used for
   `password-reset`.
-- **A failed login still consumes the ticket.** The client must then reset the
-  widget and obtain a new ticket, as the example does.
+- **A ticket is single-use by default.** The Spring Boot starter's
+  `@KestrelProtected` defaults `retryableAttempts=1`, and
+  `KestrelVerifier.verifyTicket` is always strictly single-use. The login example
+  explicitly configures `retryableAttempts=3`, which permits at most three
+  protected requests with the same ticket (including the first). Only a final
+  HTTP `401` while the ticket is unexpired and budget remains restores the same
+  ticket. A 2xx result, any other final status (including 403/429/5xx), ticket
+  expiry, a wrong scene or an exhausted budget does not restore it. This finite
+  budget is not unlimited retry.
 - **The header name is your choice.** The Kestrel Spring Boot starter reads
   `X-Kestrel-Ticket` by default. The wire protocol defines the ticket value and
   consumption semantics, not the header your own endpoint uses.
@@ -241,16 +272,41 @@ Rules that matter:
   consume it.
 - **Use HTTPS.** Tickets and passwords are bearer material during transit.
 
+### Reading the retry header
+
+After consuming a ticket, the starter returns
+`X-Kestrel-Ticket-Retry-Remaining` on its response: with
+`retryableAttempts=3` the values are `2`, `1`, `0`; the default/single-use path
+returns `0`. The header is informational; server state decides whether the
+ticket can still be restored. The SDK does not parse or validate tickets, so
+your login page reads this header from **your backend's** response:
+
+| Login response from your backend | Ticket action |
+|---|---|
+| 2xx | Clear the ticket; close/reset the widget before reusing the page. |
+| Final `401` and header `> 0` | Keep the same ticket and password state; focus the password input; retry without a new challenge. |
+| `401` with header `0`, missing or malformed | Clear the ticket and call `reset()`. A custom backend without a retry budget has no budget. |
+| `403 KESTREL_INVALID_TICKET` / `KESTREL_REQUIRED`, expiry or wrong scene | Clear the ticket and call `reset()`; do not fall back to unprotected access. |
+| 429, 5xx, other 4xx, network error or ambiguous result | Clear the ticket and call `reset()` before retrying. Honour `Retry-After`; use 401 only for wrong credentials. |
+
+For cross-origin apps, your backend must send
+`Access-Control-Expose-Headers: X-Kestrel-Ticket-Retry-Remaining`, otherwise
+JavaScript sees the header as missing. Rate limiting, failure counters and
+account lockout remain required: one solved challenge can never replace them.
+
 See [PROTOCOL.md](PROTOCOL.md#3-ticket-consumption-on-your-backend) for the
 authoritative ticket rules and organization-specific error codes
-(`KESTREL_REQUIRED`, `KESTREL_INVALID_TICKET`).
+(`KESTREL_REQUIRED`, `KESTREL_INVALID_TICKET`), and
+[LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) for complete login patterns.
 
-## Modal mode
+## Modal mode: submit, then verify
 
-Use `mode="modal"` when the verification should be opened on demand instead of
-embedded in the form. The dialog is teleported to `body`, traps focus, closes on
-Escape or backdrop click, and restores focus when closed. Pass
-`:auto-load="false"` so no challenge is requested until the first `open()` call.
+Use `mode="modal"` for a deferred step-up: collect username and password in a
+clean form, then call `open()` when the user clicks **Sign in**. Do not send
+credentials to your login endpoint until `verified`. The dialog is teleported
+to `body`, traps focus, closes on Escape or backdrop click, and restores focus
+when closed. Pass `:auto-load="false"` so no challenge is requested until the
+first `open()`.
 
 ```vue
 <script setup lang="ts">
@@ -262,32 +318,109 @@ import {
 } from '@kestrel/vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
+const username = ref('');
+const password = ref('');
+const passwordInput = ref<HTMLInputElement | null>(null);
 const ticket = ref('');
+const error = ref('');
+const busy = ref(false);
 
-function onVerified(event: VerifiedEvent) {
+function retryBudget(response: Response): number {
+  const raw = response.headers.get('X-Kestrel-Ticket-Retry-Remaining');
+  const value = raw === null ? 0 : Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+function begin() {
+  error.value = '';
+  if (!username.value.trim() || !password.value) {
+    error.value = 'Enter your username and password.';
+    return;
+  }
+  if (ticket.value) { void login(); return; } // same ticket after a retryable 401
+  captcha.value?.open(); // no credentials have been sent
+}
+
+async function login() {
+  if (!ticket.value || busy.value) return;
+  busy.value = true;
+  try {
+    const response = await fetch('/api/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Kestrel-Ticket': ticket.value,
+      },
+      body: JSON.stringify({ username: username.value, password: password.value }),
+    });
+    captcha.value?.close();
+    if (response.ok) {
+      ticket.value = '';
+      password.value = '';
+      await captcha.value?.reset(); // only if this page can sign in again
+      return;
+    }
+    if (response.status === 401 && retryBudget(response) > 0) {
+      error.value = 'Incorrect password. Your verification is still valid; try again.';
+      passwordInput.value?.focus();
+      return;
+    }
+    ticket.value = '';
+    error.value = 'Sign-in failed. Please complete the check again.';
+    await captcha.value?.reset();
+  } catch {
+    ticket.value = '';
+    error.value = 'Network error. Please complete the check again.';
+    await captcha.value?.reset();
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function onVerified(event: VerifiedEvent) {
   ticket.value = event.ticket;
-  // Optional: close the dialog right after verification. Otherwise it stays
-  // on the success state until the user closes it.
-  // captcha.value?.close();
+  await login();
+}
+
+function onClosed() {
+  if (!busy.value && !ticket.value) void captcha.value?.reset();
 }
 </script>
 
 <template>
-  <button type="button" @click="captcha?.open()">Verify to continue</button>
+  <form @submit.prevent="begin">
+    <label>
+      Username
+      <input v-model="username" autocomplete="username" />
+    </label>
+    <label>
+      Password
+      <input ref="passwordInput" v-model="password" type="password"
+        autocomplete="current-password" />
+    </label>
 
-  <KestrelCaptcha
-    ref="captcha"
-    mode="modal"
-    :auto-load="false"
-    api-base="/kestrel"
-    scene="login"
-    @verified="onVerified"
-  />
+    <KestrelCaptcha
+      ref="captcha"
+      mode="modal"
+      :auto-load="false"
+      api-base="/kestrel"
+      scene="login"
+      @verified="onVerified"
+      @closed="onClosed"
+    />
+
+    <p v-if="error" role="alert">{{ error }}</p>
+    <button type="submit" :disabled="busy">Sign in</button>
+  </form>
 </template>
 ```
 
 Notes:
 
+- `begin()` validates the form and opens the modal; no login request is sent
+  until `verified` delivers `event.ticket`. Closing the modal before that sends
+  nothing. Disable the submit button while a login request is in flight so two
+  requests cannot spend the same ticket.
 - Call `open()` on the component ref after it is mounted. It shows the dialog,
   locks page scrolling, moves focus to the card, and loads a challenge if the
   status is `idle`, `error` or `blocked`.
@@ -295,13 +428,17 @@ Notes:
   clicks use the same rule.
 - While the initial load is in flight, closing aborts it and returns the widget
   to `idle`. With `:auto-load="false"` and an unopened dialog, no request is made.
-- If you want the success message to remain visible, do not close in
-  `onVerified`; the dialog stays on `success` until you close it, reset it, or
-  unmount. Closing in `onVerified` also emits `closed`.
+- `close()` is safe after `verified`: it emits `closed`. The login example then
+  submits credentials and reads `X-Kestrel-Ticket-Retry-Remaining`; a final 401
+  with `> 0` keeps the ticket and focuses the password input. A `0`/missing
+  budget, 403 or other failure clears the ticket and calls `reset()`.
 - The dialog is rendered only while open. The ref stays available on the
   component instance.
 - For an `autoLoad: true` modal, the challenge starts loading when the component
   mounts, before it is visible. Prefer `:auto-load="false"` with modal mode.
+
+See [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) for the inline flow, deferred modal
+variants and ticket-retry boundaries.
 
 ## Locale, title and appearance
 
@@ -493,6 +630,10 @@ page, prefer a single instance and use `reset()` for another attempt.
   origin to `connect-src` and configure CORS on the Kestrel server. Prefer a
   same-origin reverse proxy; `credentials: 'same-origin'` means cross-origin
   cookies are not sent.
+- If the browser calls your login API cross-origin, expose
+  `X-Kestrel-Ticket-Retry-Remaining` with
+  `Access-Control-Expose-Headers`; otherwise reading the header returns
+  `null`, which must be treated as no retry budget.
 - The SDK does not load remote fonts, images or scripts. Challenge images are
   embedded in the JSON response from your configured server.
 

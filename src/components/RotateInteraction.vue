@@ -68,7 +68,8 @@ const diameter = computed(() => {
 // The disc diameter is expressed in logical canvas units. The canvas keeps
 // its logical aspect ratio, so a percentage width scales with every viewport.
 const innerWidth = computed(() => {
-  const width = Number.isFinite(canvas.value.width) && canvas.value.width > 0 ? canvas.value.width : 360;
+  const width =
+    Number.isFinite(canvas.value.width) && canvas.value.width > 0 ? canvas.value.width : 360;
   return (diameter.value / width) * 100;
 });
 const innerStyle = computed(() => ({
@@ -78,7 +79,9 @@ const innerStyle = computed(() => ({
 const ringStyle = computed(() => ({ width: `${innerWidth.value}%` }));
 const isLocked = computed(() => props.disabled || submitted.value);
 const ariaValue = computed(() => rotateAnswerAngle(angle.value));
-const ariaValueText = computed(() => formatCopy(copy.value.rotateAngle, { angle: ariaValue.value }));
+const ariaValueText = computed(() =>
+  formatCopy(copy.value.rotateAngle, { angle: ariaValue.value }),
+);
 /** Visual readout shown in the neutral pill under the canvas. */
 const readoutText = computed(() => formatCopy(copy.value.rotateAngle, { angle: ariaValue.value }));
 
@@ -95,12 +98,7 @@ function emitPointer(clientX: number, clientY: number): void {
 }
 
 function pointerDegrees(rect: DOMRect, clientX: number, clientY: number): number {
-  return pointerAngle(
-    rect.left + rect.width / 2,
-    rect.top + rect.height / 2,
-    clientX,
-    clientY,
-  );
+  return pointerAngle(rect.left + rect.width / 2, rect.top + rect.height / 2, clientX, clientY);
 }
 
 /** Apply a pointer position to the current drag and return the angle moved. */

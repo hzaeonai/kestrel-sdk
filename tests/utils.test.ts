@@ -4,6 +4,7 @@ import {
   clamp01,
   normalizeAngle,
   pointerAngle,
+  resolveClickSamplePoint,
   rotateAnswerAngle,
   roundNormalized,
   sampleTrack,
@@ -106,6 +107,61 @@ describe('sampleTrack', () => {
     const snapshot = points.map((point) => ({ ...point }));
     sampleTrack(points, 10);
     expect(points).toEqual(snapshot);
+  });
+});
+
+describe('resolveClickSamplePoint', () => {
+  const root = { left: 100, top: 50, width: 200, height: 100 };
+
+  it('normalises pointer clicks against the challenge root rect', () => {
+    expect(resolveClickSamplePoint({ detail: 1, clientX: 200, clientY: 100 }, root)).toEqual({
+      x: 0.5,
+      y: 0.5,
+    });
+    expect(resolveClickSamplePoint({ detail: 1, clientX: 0, clientY: 0 }, root)).toEqual({
+      x: 0,
+      y: 0,
+    });
+    expect(resolveClickSamplePoint({ detail: 1, clientX: 500, clientY: 400 }, root)).toEqual({
+      x: 1,
+      y: 1,
+    });
+  });
+
+  it('uses the activated key centre for keyboard/screen-reader clicks (detail 0)', () => {
+    // Keyboard activation reports client 0,0; the key centre must be used instead.
+    const key = { left: 250, top: 100, width: 50, height: 20 };
+    expect(resolveClickSamplePoint({ detail: 0, clientX: 0, clientY: 0 }, root, key)).toEqual({
+      x: 0.875,
+      y: 0.6,
+    });
+    // Key centre outside the root clamps to 0..1.
+    expect(
+      resolveClickSamplePoint({ detail: 0, clientX: 0, clientY: 0 }, root, {
+        left: 400,
+        top: 200,
+        width: 40,
+        height: 40,
+      }),
+    ).toEqual({ x: 1, y: 1 });
+  });
+
+  it('falls back to the root centre when layout rectangles are unavailable', () => {
+    expect(resolveClickSamplePoint({ detail: 1, clientX: 10, clientY: 10 }, null)).toEqual({
+      x: 0.5,
+      y: 0.5,
+    });
+    expect(
+      resolveClickSamplePoint(
+        { detail: 1, clientX: 10, clientY: 10 },
+        { left: 0, top: 0, width: 0, height: 0 },
+      ),
+    ).toEqual({ x: 0.5, y: 0.5 });
+    expect(resolveClickSamplePoint({ detail: 0, clientX: 0, clientY: 0 }, root, null)).toEqual({
+      x: 0.5,
+      y: 0.5,
+    });
+    expect(resolveClickSamplePoint({}, root)).toEqual({ x: 0.5, y: 0.5 });
   });
 });
 

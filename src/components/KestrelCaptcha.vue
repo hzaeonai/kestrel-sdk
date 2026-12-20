@@ -1,17 +1,27 @@
 <script setup lang="ts">
 /**
- * KestrelCaptcha — root card, state machine and public component API.
+ * KestrelCaptcha — root card and public component API.
  *
- * Owns request epochs/AbortControllers, TTL countdown, verify/retry policy,
- * modal accessibility (region/dialog, focus trap, scroll lock) and telemetry
- * assembly. All visible copy comes from the active locale dictionary.
+ * The component is intentionally thin: this file owns props/emits, localized
+ * copy and derived UI labels, while the challenge session state machine lives
+ * in `useCaptchaSession` (request epochs/AbortControllers, countdown, delayed
+ * auto-retry, failure routing, modal visibility/focus/scroll lock) and the
+ * shared interaction helpers live under `src/composables/`.
+ *
+ * `telemetryLevel` supports `full`, `minimal` and `off`; in `off` mode the
+ * parent drops every interaction/pointer/click signal before buffering, never
+ * starts the interaction clock, and sends the protocol-valid empty telemetry
+ * envelope (`privacyMode: 'off'`, `durationMs: 0`, empty arrays,
+ * `signals: {}`). `requestTimeoutMs` (default 30000, valid 1000..120000) is
+ * passed to both challenge and verify requests; invalid runtime values fall
+ * back to the default.
  *
  * QA/host hooks: root `.kestrel-captcha` exposes `data-state`,
  * `data-kestrel-ready` ("true" only while ready), `data-locale`, `data-mode`,
  * `data-interaction`, `data-challenge-type`, `data-appearance`; `.k-card`
  * repeats `data-state` / `data-kestrel-ready` / `data-locale`.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import BrandMark from './BrandMark.vue';
 import ClickInteraction from './ClickInteraction.vue';
 import NumberPadInteraction from './NumberPadInteraction.vue';
@@ -19,39 +29,18 @@ import PairClickInteraction from './PairClickInteraction.vue';
 import RotateInteraction from './RotateInteraction.vue';
 import SequenceClickInteraction from './SequenceClickInteraction.vue';
 import SlideInteraction from './SlideInteraction.vue';
-import { buildChallengeRequest, requestChallenge, requestVerify } from '../client';
-import { KestrelRequestError } from '../errors';
-import { formatCopy, getCopy, getErrorMessage, normalizeLocale } from '../i18n';
+import { normalizeRequestTimeoutMs } from '../client';
+import { useCaptchaSession } from '../composables/useCaptchaSession';
+import { formatCopy, getCopy, normalizeLocale } from '../i18n';
+import { normalizeTelemetryLevel } from '../telemetry';
 import {
-  AUTO_REFRESH_ERROR_CODES,
-  BLOCKED_ERROR_CODES,
-  TRANSPORT_ERROR_CODES,
-  isCancelledError,
-  parseChallengeResponse,
-  parseVerifyResponse,
-  serializeAnswer,
-} from '../protocol';
-import { buildTelemetry, collectSignals, monotonicNow } from '../telemetry';
-import {
-  API_VERSION,
-  type CaptchaAnswer,
   type CaptchaErrorEvent,
-  type CaptchaErrorState,
-  type CaptchaStatus,
-  type ChallengeData,
-  type ClickSample,
   type FailedEvent,
   type KestrelCaptchaExpose,
   type KestrelCaptchaProps,
-  type KestrelCaptchaState,
   type LoadedEvent,
-  type RelativePoint,
-  type TrackClick,
-  type TrackPoint,
   type VerifiedEvent,
-  type VerifyRequest,
 } from '../types';
-import { clamp01 } from '../utils';
 
 // Defaults mirror the public API; `locale` stays free-form and is normalized below.
 const props = withDefaults(defineProps<KestrelCaptchaProps>(), {
@@ -61,6 +50,7 @@ const props = withDefaults(defineProps<KestrelCaptchaProps>(), {
   mode: 'inline',
   appearance: 'light',
   telemetryLevel: 'full',
+  requestTimeoutMs: 30000,
   autoLoad: true,
 });
 
@@ -83,70 +73,57 @@ const copy = computed(() => getCopy(activeLocale.value));
 const resolvedTitle = computed(() => props.title?.trim() || copy.value.title);
 // Modal cards are teleported and only exist in the DOM while open.
 const isModal = computed(() => props.mode === 'modal');
+// Normalized telemetry profile: exact `off` is never downgraded to full/minimal.
+const effectiveTelemetryLevel = computed(() => normalizeTelemetryLevel(props.telemetryLevel));
+// Invalid/out-of-range runtime prop values fall back to 30000 ms per request.
+const effectiveRequestTimeoutMs = computed(() => normalizeRequestTimeoutMs(props.requestTimeoutMs));
 
-// Card root gets programmatic focus on modal open and bounds the focus trap.
-const cardEl = ref<HTMLElement | null>(null);
-// Single source of truth for lifecycle, template branches and data attributes.
-const status = ref<CaptchaStatus>('idle');
-// Stays set after a verify failure so the error overlay can cover the stage.
-const challenge = ref<ChallengeData | null>(null);
-// Ticket from ALLOW or verify PASS; cleared whenever a new load starts.
-const ticket = ref<string | null>(null);
-// TTL in seconds reported by the server for the current challenge or ticket.
-const expiresIn = ref<number | null>(null);
-// Countdown for a ready challenge, updated every 250 ms; null outside `ready`.
-const secondsRemaining = ref<number | null>(null);
-// Localized error only; raw server diagnostics are never rendered.
-const errorState = ref<CaptchaErrorState | null>(null);
-// Last accepted, serialized answer; cleared on reload or failed verification.
-const answer = ref<CaptchaAnswer | null>(null);
-// True during the 900–1400 ms auto-retry pause (overlay shows a spinner).
-const autoRetryPending = ref(false);
-// Visibility flag for modal mode only.
-const modalOpen = ref(false);
-// Bumped to remount the interaction (new challenge, retry, verify failure).
-const attemptKey = ref(0);
-// Request generation; async continuations bail when their captured epoch is stale.
-const epoch = ref(0);
+const session = useCaptchaSession({
+  props,
+  locale: activeLocale,
+  telemetryLevel: effectiveTelemetryLevel,
+  requestTimeoutMs: effectiveRequestTimeoutMs,
+  emit: {
+    verified: (event: VerifiedEvent) => emit('verified', event),
+    failed: (event: FailedEvent) => emit('failed', event),
+    error: (event: CaptchaErrorEvent) => emit('error', event),
+    loaded: (event: LoadedEvent) => emit('loaded', event),
+    closed: () => emit('closed'),
+  },
+});
 
-// Mirrors the mounted state so async continuations can bail out after unmount.
-let mounted = false;
-// In-flight request controllers, aborted when superseded or torn down.
-let loadController: AbortController | null = null;
-let verifyController: AbortController | null = null;
-// Pending retry and countdown handles, cleared on reload/close/unmount.
-let autoRetryTimer: ReturnType<typeof setTimeout> | null = null;
-let expiryInterval: ReturnType<typeof setInterval> | null = null;
-// Wall-clock deadline for the countdown; seconds are derived with ceil.
-let expiresAt = 0;
-// Monotonic origin for telemetry timestamps and duration.
-let interactionStartedAt: number | null = null;
-// Raw per-attempt samples (0..1), down-sampled/capped at submit time.
-let pointerTrack: TrackPoint[] = [];
-let clickTrack: TrackClick[] = [];
-// Focus and scroll restoration for modal mode.
-let previouslyFocused: HTMLElement | null = null;
-let previousBodyOverflow: string | null = null;
+const {
+  status,
+  challenge,
+  errorState,
+  autoRetryPending,
+  secondsRemaining,
+  cardEl,
+  visible,
+  interactionKey,
+  isLocked,
+  showRefresh,
+  showErrorOverlay,
+  loadChallenge,
+  handleRetry,
+  refresh,
+  reset,
+  open,
+  close,
+  onBackdropClick,
+  onRootKeydown,
+  onInteractionSubmit,
+  handleInteract,
+  handlePointerSample,
+  handleClickSample,
+  handleConfigChange,
+  handleModeChange,
+  mount,
+  unmount,
+  getState,
+  getTicket,
+} = session;
 
-/** Inline cards always render; modal cards only exist in the DOM while open. */
-const visible = computed(() => props.mode === 'inline' || modalOpen.value);
-/** Remount key: new challenge id or retry attempt resets the interaction's local state. */
-const interactionKey = computed(
-  () => `${challenge.value?.challengeId ?? 'none'}:${attemptKey.value}`,
-);
-/** Interaction components receive input only when a challenge is ready. */
-const isLocked = computed(() => status.value !== 'ready');
-/** Refresh is shown while ready/success, or over a still-loaded error/blocked challenge. */
-const showRefresh = computed(
-  () =>
-    status.value === 'ready' ||
-    status.value === 'success' ||
-    (challenge.value !== null && (status.value === 'error' || status.value === 'blocked')),
-);
-/** Loaded challenge + error/blocked → overlay; otherwise the standalone error panel. */
-const showErrorOverlay = computed(
-  () => challenge.value !== null && (status.value === 'error' || status.value === 'blocked'),
-);
 /** Localized countdown text (localized unit, e.g. "58s"); falls back to 0 before the first tick. */
 const secondsText = computed(() =>
   formatCopy(copy.value.seconds, { seconds: secondsRemaining.value ?? 0 }),
@@ -196,472 +173,7 @@ const footerHint = computed(() => {
   return copy.value.idleHint;
 });
 
-function clearAutoRetry(): void {
-  if (autoRetryTimer !== null) {
-    clearTimeout(autoRetryTimer);
-    autoRetryTimer = null;
-  }
-}
-
-function clearExpiry(): void {
-  if (expiryInterval !== null) {
-    clearInterval(expiryInterval);
-    expiryInterval = null;
-  }
-}
-
-function clearTimers(): void {
-  clearAutoRetry();
-  clearExpiry();
-}
-
-function resetTelemetry(): void {
-  interactionStartedAt = null;
-  pointerTrack = [];
-  clickTrack = [];
-}
-
-/** Latch the interaction start on the first real interaction, not on challenge load. */
-function ensureInteractionStart(): void {
-  if (interactionStartedAt === null) interactionStartedAt = monotonicNow();
-}
-
-function elapsedNow(): number {
-  return interactionStartedAt === null
-    ? 0
-    : Math.max(0, Math.round(monotonicNow() - interactionStartedAt));
-}
-
-function handleInteract(): void {
-  ensureInteractionStart();
-}
-
-/** Clamp pointer samples to 0..1 and stamp elapsed ms since the first interaction. */
-function handlePointerSample(point: RelativePoint): void {
-  ensureInteractionStart();
-  pointerTrack.push({
-    x: clamp01(point.x),
-    y: clamp01(point.y),
-    t: elapsedNow(),
-  });
-}
-
-/** Store clicks with a one-based attempt index; invalid `n` falls back to list length + 1. */
-function handleClickSample(sample: ClickSample): void {
-  ensureInteractionStart();
-  clickTrack.push({
-    x: clamp01(sample.x),
-    y: clamp01(sample.y),
-    t: elapsedNow(),
-    n: Number.isFinite(sample.n) ? Math.max(1, Math.round(sample.n)) : clickTrack.length + 1,
-  });
-}
-
-/**
- * Delay the replacement challenge 900–1400 ms so the user can read the
- * message and the server is not hammered; the overlay shows a spinner.
- */
-function scheduleAutoRetry(): void {
-  clearAutoRetry();
-  autoRetryPending.value = true;
-  const delay = 900 + Math.round(Math.random() * 500);
-  autoRetryTimer = setTimeout(() => {
-    autoRetryTimer = null;
-    if (!mounted) return;
-    void loadChallenge();
-  }, delay);
-}
-
-/** Local TTL expiry mirrors KESTREL_EXPIRED: failed event, cleared answer, auto-reload. */
-function expireCurrentChallenge(): void {
-  if (status.value !== 'ready' || !challenge.value) return;
-  clearExpiry();
-  const message = getErrorMessage('KESTREL_EXPIRED', activeLocale.value);
-  errorState.value = { code: 'KESTREL_EXPIRED', message };
-  status.value = 'error';
-  answer.value = null;
-  attemptKey.value += 1;
-  emit('failed', { code: 'KESTREL_EXPIRED', message });
-  scheduleAutoRetry();
-}
-
-/** Poll the wall-clock deadline every 250 ms (ceil seconds) and expire only while ready. */
-function startExpiry(seconds: number): void {
-  clearExpiry();
-  expiresAt = Date.now() + Math.max(1, seconds) * 1000;
-  secondsRemaining.value = Math.max(0, Math.ceil(seconds));
-  expiryInterval = setInterval(() => {
-    const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-    if (remaining !== secondsRemaining.value) secondsRemaining.value = remaining;
-    if (remaining <= 0) {
-      clearExpiry();
-      if (status.value === 'ready' && challenge.value) expireCurrentChallenge();
-    }
-  }, 250);
-}
-
-/**
- * Localize any failure and route it: cancelled → ignored; transport → `error`;
- * structured → `failed`, with blocked codes entering `blocked`. Only verify-phase
- * mismatch/expired auto-retries. Unknown exceptions become transport `KESTREL_UNKNOWN`;
- * the raw server message is never displayed.
- */
-function handleRequestFailure(error: unknown, phase: 'load' | 'verify'): void {
-  if (isCancelledError(error)) return;
-  const requestError =
-    error instanceof KestrelRequestError
-      ? error
-      : new KestrelRequestError(
-          'KESTREL_UNKNOWN',
-          error instanceof Error ? error.message : 'Unknown verification error.',
-          { transport: true, cause: error },
-        );
-  const code = requestError.code;
-  const message = getErrorMessage(code, activeLocale.value, requestError.message);
-  errorState.value = { code, message };
-  const isTransport = requestError.transport || TRANSPORT_ERROR_CODES.has(code);
-
-  if (isTransport) {
-    status.value = 'error';
-    emit('error', { code, message });
-    return;
-  }
-
-  status.value = BLOCKED_ERROR_CODES.has(code) ? 'blocked' : 'error';
-  emit('failed', { code, message });
-  if (phase === 'verify' && AUTO_REFRESH_ERROR_CODES.has(code)) scheduleAutoRetry();
-}
-
-/**
- * Load a fresh challenge: bump `epoch`, abort prior work, clear timers and reset
- * ticket/answer/error before `loading`. After each await a stale epoch is discarded.
- * ALLOW → success + `verified`; CHALLENGE → ready + TTL countdown + `loaded`.
- */
-async function loadChallenge(): Promise<void> {
-  if (!mounted) return;
-
-  const myEpoch = epoch.value + 1;
-  epoch.value = myEpoch;
-  // A reload invalidates both an in-flight challenge request and any pending
-  // verification; their late responses must not touch the new state.
-  loadController?.abort();
-  verifyController?.abort();
-  loadController = null;
-  verifyController = null;
-  clearTimers();
-  autoRetryPending.value = false;
-
-  ticket.value = null;
-  answer.value = null;
-  errorState.value = null;
-  challenge.value = null;
-  expiresIn.value = null;
-  secondsRemaining.value = null;
-  resetTelemetry();
-  attemptKey.value += 1;
-  status.value = 'loading';
-
-  const controller = new AbortController();
-  loadController = controller;
-
-  try {
-    const raw = await requestChallenge(
-      props.apiBase,
-      buildChallengeRequest({
-        scene: props.scene,
-        locale: activeLocale.value,
-        siteKey: props.siteKey,
-        theme: props.theme,
-        preferredType: props.preferredType,
-        preferredRecipe: props.preferredRecipe,
-        telemetryLevel: props.telemetryLevel,
-      }),
-      {
-        headers: props.headers,
-        signal: controller.signal,
-      },
-    );
-    // Discard stale responses before parsing so an old payload can never
-    // overwrite a newer challenge or fire duplicate events.
-    if (myEpoch !== epoch.value) return;
-    loadController = null;
-
-    const response = parseChallengeResponse(raw);
-    if (response.decision === 'ALLOW') {
-      // Seamless approval: no challenge is shown, and `challenge` stays null
-      // so success copy picks the allow-specific hint.
-      ticket.value = response.ticket;
-      expiresIn.value = response.expiresIn;
-      secondsRemaining.value = null;
-      status.value = 'success';
-      emit('verified', { ticket: response.ticket, expiresIn: response.expiresIn });
-      return;
-    }
-
-    challenge.value = response;
-    expiresIn.value = response.expiresIn;
-    status.value = 'ready';
-    // Telemetry starts fresh for the new attempt; bumping `attemptKey`
-    // remounts the interaction component (clearing old markers/angles).
-    resetTelemetry();
-    attemptKey.value += 1;
-    startExpiry(response.expiresIn);
-    emit('loaded', {
-      challengeId: response.challengeId,
-      type: response.type,
-      interaction: response.interaction,
-      prompt: response.prompt,
-    });
-  } catch (error) {
-    // Stale or cancelled loads are expected; only the current, non-cancelled
-    // failure is reported to the user and emitted.
-    if (myEpoch !== epoch.value) return;
-    if (isCancelledError(error)) return;
-    loadController = null;
-    handleRequestFailure(error, 'load');
-  }
-}
-
-/**
- * Verify an answer from `ready` only: serialize it, stop the countdown, enter
- * `verifying` and snapshot telemetry. PASS → success + `verified`; failures clear the
- * answer, remount the interaction and use the shared failure handler. Stale/cancelled
- * responses are ignored.
- */
-async function onInteractionSubmit(submitted: CaptchaAnswer): Promise<void> {
-  if (status.value !== 'ready' || !challenge.value) return;
-
-  const activeChallenge = challenge.value;
-  const myEpoch = epoch.value;
-  const cleanAnswer = serializeAnswer(submitted);
-  clearExpiry();
-  autoRetryPending.value = false;
-  status.value = 'verifying';
-  answer.value = cleanAnswer;
-  ensureInteractionStart();
-
-  const telemetry = buildTelemetry({
-    startTime: interactionStartedAt,
-    pointer: pointerTrack,
-    clicks: clickTrack,
-    signals: collectSignals(props.telemetryLevel),
-    locale: activeLocale.value,
-  });
-  const request: VerifyRequest = {
-    apiVersion: API_VERSION,
-    challengeId: activeChallenge.challengeId,
-    answer: cleanAnswer,
-    telemetry,
-  };
-
-  verifyController?.abort();
-  const controller = new AbortController();
-  verifyController = controller;
-
-  try {
-    const raw = await requestVerify(props.apiBase, request, {
-      headers: props.headers,
-      signal: controller.signal,
-    });
-    // A refresh/retry/config change during verification makes this response stale.
-    if (myEpoch !== epoch.value) return;
-    verifyController = null;
-
-    const response = parseVerifyResponse(raw);
-    ticket.value = response.ticket;
-    expiresIn.value = response.expiresIn;
-    secondsRemaining.value = null;
-    status.value = 'success';
-    emit('verified', {
-      ticket: response.ticket,
-      expiresIn: response.expiresIn,
-      challengeId: activeChallenge.challengeId,
-      type: activeChallenge.type,
-    });
-  } catch (error) {
-    if (myEpoch !== epoch.value) return;
-    if (isCancelledError(error)) return;
-    verifyController = null;
-    // Re-enable the stage before handling the failure; the parent either shows
-    // an overlay (error/blocked) or schedules an auto-retry with a new challenge.
-    answer.value = null;
-    attemptKey.value += 1;
-    handleRequestFailure(error, 'verify');
-  }
-}
-
-function handleRetry(): void {
-  if (status.value !== 'error' && status.value !== 'blocked') return;
-  void loadChallenge();
-}
-
-async function refresh(): Promise<void> {
-  if (!mounted) return;
-  await loadChallenge();
-}
-
-async function reset(): Promise<void> {
-  if (!mounted) return;
-  await loadChallenge();
-}
-
-/** Lock body scroll for the modal, remembering the previous overflow value (idempotent). */
-function lockBodyScroll(): void {
-  if (typeof document === 'undefined' || previousBodyOverflow !== null) return;
-  previousBodyOverflow = document.body.style.overflow;
-  document.body.style.overflow = 'hidden';
-}
-
-function unlockBodyScroll(): void {
-  if (typeof document === 'undefined' || previousBodyOverflow === null) return;
-  document.body.style.overflow = previousBodyOverflow;
-  previousBodyOverflow = null;
-}
-
-/**
- * Exposed (modal only): open, remember focus, lock scroll, focus the card next tick,
- * and load from idle/error/blocked. Existing ready/verifying challenges are kept.
- */
-function open(): void {
-  if (props.mode !== 'modal' || modalOpen.value) return;
-  modalOpen.value = true;
-  if (typeof document !== 'undefined') {
-    previouslyFocused =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    lockBodyScroll();
-  }
-  void nextTick(() => cardEl.value?.focus({ preventScroll: true }));
-  if (status.value === 'idle' || status.value === 'error' || status.value === 'blocked') {
-    void loadChallenge();
-  }
-}
-
-/**
- * Exposed (modal only): ignore while verifying; close, unlock scroll, cancel retry,
- * abort an in-flight load back to idle, emit `closed`, restore focus.
- */
-function close(): void {
-  if (props.mode !== 'modal' || !modalOpen.value || status.value === 'verifying') return;
-  modalOpen.value = false;
-  unlockBodyScroll();
-  clearAutoRetry();
-  autoRetryPending.value = false;
-
-  if (status.value === 'loading') {
-    epoch.value += 1;
-    loadController?.abort();
-    loadController = null;
-    challenge.value = null;
-    errorState.value = null;
-    resetTelemetry();
-    attemptKey.value += 1;
-    status.value = 'idle';
-  }
-
-  emit('closed');
-  const target = previouslyFocused;
-  previouslyFocused = null;
-  void nextTick(() => {
-    if (target && target.isConnected) target.focus({ preventScroll: true });
-  });
-}
-
-function onBackdropClick(): void {
-  if (props.mode === 'modal') close();
-}
-
-/**
- * Escape closes an open modal unless verifying; Tab traps focus inside the card
- * (Shift+Tab wraps backwards, empty focusables fall back to the card).
- */
-function onRootKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    if (props.mode === 'modal' && modalOpen.value) {
-      event.stopPropagation();
-      if (status.value !== 'verifying') {
-        event.preventDefault();
-        close();
-      }
-    }
-    return;
-  }
-  if (event.key !== 'Tab' || props.mode !== 'modal' || !modalOpen.value) return;
-
-  const card = cardEl.value;
-  if (!card) return;
-  // Only visible interactive elements participate; keep the active element even with null offsetParent.
-  const focusable = Array.from(
-    card.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter((element) => element.offsetParent !== null || element === document.activeElement);
-  if (focusable.length === 0) {
-    event.preventDefault();
-    card.focus({ preventScroll: true });
-    return;
-  }
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  const active = document.activeElement;
-  if (event.shiftKey && (active === first || active === card)) {
-    event.preventDefault();
-    last.focus({ preventScroll: true });
-  } else if (!event.shiftKey && active === last) {
-    event.preventDefault();
-    first.focus({ preventScroll: true });
-  }
-}
-
-/**
- * Request-affecting prop change: abort/clear everything, reload when autoLoad
- * (or an open modal), else drop to idle.
- */
-function handleConfigChange(): void {
-  if (!mounted) return;
-  epoch.value += 1;
-  loadController?.abort();
-  verifyController?.abort();
-  loadController = null;
-  verifyController = null;
-  clearTimers();
-  autoRetryPending.value = false;
-  ticket.value = null;
-  answer.value = null;
-  errorState.value = null;
-  challenge.value = null;
-  expiresIn.value = null;
-  secondsRemaining.value = null;
-  resetTelemetry();
-  attemptKey.value += 1;
-
-  if (props.autoLoad || (props.mode === 'modal' && modalOpen.value)) {
-    void loadChallenge();
-  } else {
-    status.value = 'idle';
-  }
-}
-
-/** Public snapshot; challenge/error fields are nullable and the error object is copied. */
-function getState(): KestrelCaptchaState {
-  return {
-    status: status.value,
-    challengeId: challenge.value?.challengeId ?? null,
-    type: challenge.value?.type ?? null,
-    interaction: challenge.value?.interaction ?? null,
-    prompt: challenge.value?.prompt ?? null,
-    ticket: ticket.value,
-    expiresIn: expiresIn.value,
-    secondsRemaining: secondsRemaining.value,
-    error: errorState.value ? { ...errorState.value } : null,
-    answer: answer.value,
-  };
-}
-
-function getTicket(): string | null {
-  return ticket.value;
-}
-
-// Request-affecting props (deep headers) invalidate and reload; locale changes refetch in the new language.
+// Request-affecting props (deep headers, normalized locale/profile/timeout) invalidate and reload.
 watch(
   () =>
     [
@@ -673,6 +185,7 @@ watch(
       props.preferredType,
       props.preferredRecipe,
       props.telemetryLevel,
+      props.requestTimeoutMs,
       props.autoLoad,
       props.headers,
     ] as const,
@@ -683,32 +196,14 @@ watch(
 // Switching to inline force-closes an open modal and releases its scroll lock.
 watch(
   () => props.mode,
-  (mode) => {
-    if (mode === 'inline' && modalOpen.value) {
-      modalOpen.value = false;
-      unlockBodyScroll();
-    }
-  },
+  () => handleModeChange(),
 );
 
-// autoLoad starts the first challenge; `mounted` must be true before the async load begins.
-onMounted(() => {
-  mounted = true;
-  if (props.autoLoad) void loadChallenge();
-});
+// autoLoad starts the first challenge only once the component is mounted.
+onMounted(() => mount());
 
-// Abort requests, clear timers, hide modal and release scroll; bumping epoch neutralizes late responses.
-onBeforeUnmount(() => {
-  mounted = false;
-  epoch.value += 1;
-  loadController?.abort();
-  verifyController?.abort();
-  loadController = null;
-  verifyController = null;
-  clearTimers();
-  if (modalOpen.value) modalOpen.value = false;
-  unlockBodyScroll();
-});
+// Abort requests, clear timers and release the modal scroll lock.
+onBeforeUnmount(() => unmount());
 
 // Imperative API; names and return types mirror KestrelCaptchaExpose.
 defineExpose<KestrelCaptchaExpose>({
@@ -941,6 +436,8 @@ defineExpose<KestrelCaptchaExpose>({
               :disabled="isLocked"
               :locale="activeLocale"
               @interact="handleInteract"
+              @pointer-sample="handlePointerSample"
+              @click-sample="handleClickSample"
               @submit="onInteractionSubmit"
             />
 

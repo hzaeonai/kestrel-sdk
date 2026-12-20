@@ -62,8 +62,14 @@ const isLight = computed(() => props.appearance === 'light');
         <stop offset="1" :stop-color="isLight ? '#08101E' : '#1732C4'" />
       </linearGradient>
     </defs>
-    <path d="M46 58 C62 57 82 44 100 24 C107 16 118 19 115 30 C107 53 84 80 55 93 C47 97 42 91 43 83 L43 65 C43 60 44 58 46 58 Z" :fill="`url(#${upperId})`" />
-    <path d="M45 68 C64 68 87 82 104 103 C111 111 104 119 95 114 C72 103 53 87 43 76 Z" :fill="`url(#${lowerId})`" />
+    <path
+      d="M46 58 C62 57 82 44 100 24 C107 16 118 19 115 30 C107 53 84 80 55 93 C47 97 42 91 43 83 L43 65 C43 60 44 58 46 58 Z"
+      :fill="`url(#${upperId})`"
+    />
+    <path
+      d="M45 68 C64 68 87 82 104 103 C111 111 104 119 95 114 C72 103 53 87 43 76 Z"
+      :fill="`url(#${lowerId})`"
+    />
     <rect x="24" y="20" width="22" height="88" rx="10" :fill="`url(#${stemId})`" />
     <circle cx="49.5" cy="64" r="5.6" :fill="isLight ? '#FFFFFF' : '#070B14'" />
   </svg>
