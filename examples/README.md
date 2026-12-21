@@ -11,7 +11,7 @@ fails and the ticket can no longer be used.
 
 It demonstrates:
 
-- importing `KestrelCaptcha` and `@kestrel/vue3/style.css`;
+- importing `KestrelCaptcha` and the SDK stylesheet from the local package;
 - typing the template ref as `KestrelCaptchaExpose` and reading a typed
   `VerifiedEvent`;
 - keeping the ticket only until the protected request is made;

@@ -55,9 +55,6 @@ reproduction usually move faster than feature requests.
 
 ### Packaging and distribution
 
-- Publishing to a public npm registry when the release process supports it.
-  Today the only supported delivery is the release tarball and builds from
-  source; there is no registry release to install from.
 - Reproducible-build and release-provenance notes for maintainers.
 
 ## Not planned by the maintainers

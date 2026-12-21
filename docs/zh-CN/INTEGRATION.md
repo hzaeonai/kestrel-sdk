@@ -2,7 +2,7 @@
 
 [English](../INTEGRATION.md) | **简体中文**
 
-本指南介绍如何把 `@kestrel/vue3` 加入 Vue 3 应用：安装、注册组件、把登录表单接到后端登录接口、使用弹窗模式、定制主题与语言，以及在 Nuxt 或其他 SSR 框架中安全挂载。
+本指南介绍如何把 `@hzaeonai/kestrel-vue3` 加入 Vue 3 应用：安装、注册组件、把登录表单接到后端登录接口、使用弹窗模式、定制主题与语言，以及在 Nuxt 或其他 SSR 框架中安全挂载。
 
 SDK 只运行在浏览器端。你需要一个正在运行的 Kestrel 服务端（单独授权），以及自己的应用后端来消费一次性票据。两者都不包含在本仓库中。如何在登录中选用内联或提交后弹窗，以及 Passkey/WebAuthn、MFA/OTP、SSO/OIDC 与敏感操作的策略，见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
@@ -13,20 +13,13 @@ SDK 只运行在浏览器端。你需要一个正在运行的 Kestrel 服务端�
 - 自己后端上的业务接口（例如 `POST /api/login`）。它必须在校验凭据之前，通过 Kestrel 服务端的票据校验集成消费票据。
 - 从源码构建 SDK 需要 Node 20 或更高版本。
 
-从发布压缩包安装 SDK，或在源码检出中自行构建：
+在业务前端项目目录中从 [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3) 安装 SDK。
 
 ```bash
-# 从发布产物安装
-npm install ./kestrel-vue3-1.0.0.tgz
-
-# 或者在源码检出中构建压缩包
-npm ci
-npm run build
-npm pack
-npm install ./kestrel-vue3-1.0.0.tgz   # 在你的应用中执行
+npm install @hzaeonai/kestrel-vue3@2.0.0
 ```
 
-目前没有发布到公共 npm 源。不要指望 `npm install @kestrel/vue3` 能从公共源解析到这个包。
+无法访问公共 npm 源时，可安装交付包中对应版本的 tgz。从源码打包时，在 SDK 目录运行 `npm ci` 和 `npm pack`，再到业务项目中安装命令输出的 tgz。包名和版本以所用源码的 `package.json` 为准。以下示例对应上述 npm 发行版。
 
 ## 注册组件（原生 Vue 3）
 
@@ -35,8 +28,8 @@ npm install ./kestrel-vue3-1.0.0.tgz   # 在你的应用中执行
 ```ts
 // main.ts
 import { createApp } from 'vue';
-import KestrelCaptcha from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import KestrelCaptcha from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 import App from './App.vue';
 
 createApp(App).component('KestrelCaptcha', KestrelCaptcha).mount('#app');
@@ -46,11 +39,11 @@ createApp(App).component('KestrelCaptcha', KestrelCaptcha).mount('#app');
 
 ```vue
 <script setup lang="ts">
-import { KestrelCaptcha } from '@kestrel/vue3';
+import { KestrelCaptcha } from '@hzaeonai/kestrel-vue3';
 </script>
 ```
 
-组件既有默认导出，也有命名导出。如果已经在全局入口引入 CSS，就不需要在每个组件中重复引入 `style.css`；一次即可。组件样式来自包导出的 `@kestrel/vue3/style.css`，不会在运行时自动注入。
+组件既有默认导出，也有命名导出。如果已经在全局入口引入 CSS，就不需要在每个组件中重复引入 `style.css`；一次即可。组件样式来自包导出的 `@hzaeonai/kestrel-vue3/style.css`，不会在运行时自动注入。
 
 ## Vue 3 单文件组件
 
@@ -63,7 +56,7 @@ import {
   KestrelCaptcha,
   type KestrelCaptchaExpose,
   type VerifiedEvent,
-} from '@kestrel/vue3';
+} from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -246,7 +239,7 @@ import {
   KestrelCaptcha,
   type KestrelCaptchaExpose,
   type VerifiedEvent,
-} from '@kestrel/vue3';
+} from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -418,7 +411,7 @@ watch(
 </style>
 ```
 
-请让覆盖样式在 `@kestrel/vue3/style.css` 之后加载。如果支持 `appearance="dark"`，还要定义对应的暗色值（或把覆盖限定在 `[data-appearance='light']` 下），避免暗色令牌集失去可读性。
+请让覆盖样式在 `@hzaeonai/kestrel-vue3/style.css` 之后加载。如果支持 `appearance="dark"`，还要定义对应的暗色值（或把覆盖限定在 `[data-appearance='light']` 下），避免暗色令牌集失去可读性。
 
 ## Nuxt 与 SSR
 
@@ -429,8 +422,8 @@ watch(
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { KestrelCaptcha, type VerifiedEvent } from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import { KestrelCaptcha, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 
 const ticket = ref('');
 
@@ -458,8 +451,8 @@ function onVerified(event: VerifiedEvent) {
 
 ```ts
 // plugins/kestrel.client.ts
-import KestrelCaptcha from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import KestrelCaptcha from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 
 export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.vueApp.component('KestrelCaptcha', KestrelCaptcha);
@@ -473,7 +466,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 ```vue
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { KestrelCaptcha } from '@kestrel/vue3';
+import { KestrelCaptcha } from '@hzaeonai/kestrel-vue3';
 
 const mounted = ref(false);
 onMounted(() => {

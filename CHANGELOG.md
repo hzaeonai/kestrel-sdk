@@ -1,10 +1,16 @@
 # Changelog
 
-All notable changes to `@kestrel/vue3` are recorded here. The project follows
+All notable changes to the Kestrel Vue 3 SDK are recorded here. The project follows
 [Semantic Versioning](https://semver.org/) for the package API and documents the
 wire protocol separately in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
-## Unreleased
+## 2.0.0
+
+- Published `@hzaeonai/kestrel-vue3` to npm. Use the new package name for component and stylesheet imports. The component API and `/v1` HTTP protocol remain compatible.
+
+## 1.1.0
+
+- Added `showBranding` and the `brand` slot. Branding is visible by default. Hosts can hide every mark or show a logo or text of their own in the header while keeping the verification title and controls.
 
 _Updated 2026-12-20._
 

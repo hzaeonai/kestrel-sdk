@@ -17,7 +17,7 @@ Kestrel’s Aperture K mark appears in the widget beside the localized “Securi
 
 **What ships here**
 
-`@kestrel/vue3` is the Apache-2.0 browser SDK for Vue 3.2+, with TypeScript declarations, ESM and UMD bundles, one stylesheet and Vue as its only runtime peer. To run a protected flow, obtain and configure the separately licensed, self-hosted Kestrel backend. The integration below embeds its Spring Boot Starter in the business application.
+`@hzaeonai/kestrel-vue3` is the Apache-2.0 browser SDK for Vue 3.2+, with TypeScript declarations, ESM and UMD bundles, one stylesheet and Vue as its only runtime peer. To run a protected flow, obtain and configure the separately licensed, self-hosted Kestrel backend. The integration below embeds its Spring Boot Starter in the business application.
 
 ## Screenshots
 
@@ -121,15 +121,15 @@ users get the same interactions with animations collapsed. See
 
 ## Install
 
-From an application that already uses Vue 3, install the tarball supplied with your Kestrel distribution. For SDK 1.0.0, place the artifact in your application directory:
+In a Vue 3.2+ application, install the SDK from [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3).
 
 ```bash
-npm install ./kestrel-vue3-1.0.0.tgz
+npm install @hzaeonai/kestrel-vue3@2.0.0
 ```
 
-To build your own tarball with Node.js 20+, run `npm ci` then `npm pack` from this repository’s root. `npm pack` builds the SDK and prints the tarball name. Copy that file into your application before installing it.
+These examples target the npm release above. If your environment cannot reach the public registry, use the matching delivery tarball. To build from a checkout with Node.js 20+, run `npm ci` and `npm pack` in the repository root. Use the package name and version in that checkout’s `package.json` and the filename printed by `npm pack`.
 
-For ESM, import the component from `@kestrel/vue3` and the stylesheet from `@kestrel/vue3/style.css`. For script tags, load Vue 3.2+ first, then `dist/kestrel-vue3.umd.cjs` and `dist/style.css`. The UMD component is available at `KestrelVue3.KestrelCaptcha`.
+For ESM, import the component from `@hzaeonai/kestrel-vue3` and the stylesheet from `@hzaeonai/kestrel-vue3/style.css`. For script tags, load Vue 3.2+ first, then `dist/kestrel-vue3.umd.cjs` and `dist/style.css`. The UMD component is available at `KestrelVue3.KestrelCaptcha`.
 
 ## Protect a sign-in
 
@@ -140,8 +140,8 @@ For ESM, import the component from `@kestrel/vue3` and the stylesheet from `@kes
 ```vue
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -375,7 +375,7 @@ The package is written in strict TypeScript and ships declarations for the
 component, props, events, state and protocol types. Use the exposed interface for template refs, as in the login example. Type event handlers with the matching payload:
 
 ```ts
-import { type VerifiedEvent, type FailedEvent } from '@kestrel/vue3';
+import { type VerifiedEvent, type FailedEvent } from '@hzaeonai/kestrel-vue3';
 
 function ticketLifetime(event: VerifiedEvent) {
   return event.expiresIn;
@@ -428,7 +428,7 @@ troubleshooting.
 
 ### Appearance and styles
 
-Import `@kestrel/vue3/style.css` once. All styles are scoped under
+Import `@hzaeonai/kestrel-vue3/style.css` once. All styles are scoped under
 `.kestrel-captcha` and resolve from `--kst-*` custom properties declared on the
 root. Override them from a wrapper selector loaded after the SDK stylesheet:
 
@@ -501,7 +501,7 @@ The full dictionaries and helpers (`normalizeLocale`, `getCopy`,
 
 ## Runtime cost
 
-The 1.0.0 production build emits about **21.75 kB of gzip-compressed ESM** plus **4.73 kB of CSS** (Vite build output). The figures exclude Vue, your app and the challenge images returned by the server.
+The 2.0.0 production build emits about **21.85 kB of gzip-compressed ESM** plus **4.74 kB of CSS** (Vite build output). The figures exclude Vue, your app and the challenge images returned by the server.
 
 The direct `ALLOW` path completes with one verification request. The challenge path adds one verify request after the user responds. Both paths then use the same business request, with in-process ticket validation in the Spring Boot setup shown above.
 

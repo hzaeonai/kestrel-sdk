@@ -2,7 +2,7 @@
 
 **English** | [简体中文](zh-CN/FAQ.md)
 
-Troubleshooting and integration questions for `@kestrel/vue3` v1.0.0. The SDK is
+Troubleshooting and integration questions for `@hzaeonai/kestrel-vue3` v2.0.0. The SDK is
 the browser component only; the Kestrel server is a separately licensed product.
 See [INTEGRATION.md](INTEGRATION.md) for worked setup and [PROTOCOL.md](PROTOCOL.md)
 for the wire contract. [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) covers inline,
@@ -15,7 +15,7 @@ deferred modal and other sign-in strategies.
 Import the stylesheet once in your application entry:
 
 ```ts
-import '@kestrel/vue3/style.css';
+import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
 The CSS is exported separately from the component and is not injected at
@@ -23,14 +23,16 @@ runtime. If you use a CSS framework or a reset that runs late, check that your
 bundler emits the package stylesheet and that your reset does not override the
 component's styles. All rules are scoped under `.kestrel-captcha`.
 
-### `npm install @kestrel/vue3` cannot find the package
+### `npm install @hzaeonai/kestrel-vue3` cannot find the package
 
-There is no public npm registry release yet. Install the release tarball
-(`npm install ./kestrel-vue3-1.0.0.tgz`) or build one from source
-(`npm ci && npm run build && npm pack`). The package name is `@kestrel/vue3`.
+Install with `npm install @hzaeonai/kestrel-vue3@2.0.0`. If npm returns `404`, check
+whether your configured registry or the `@hzaeonai` registry can resolve
+[this package](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3). In a registry-restricted environment,
+use the matching delivery tarball.
 
 For [examples/vue-quickstart](../examples/vue-quickstart), the
-`"@kestrel/vue3": "file:../.."` dependency points at the repository root. Build
+`file:../..` dependency points at the repository root. The example uses the SDK
+package name defined in that checkout. Build
 the SDK first (`npm run build` at the root), then install the example's own
 dependencies. The example is a reference app and does not include a server.
 
@@ -304,7 +306,7 @@ which theme was actually used.
 
 ### Can I use Tailwind or my own CSS framework with it?
 
-Yes. The SDK ships plain scoped CSS. Import `@kestrel/vue3/style.css` and add
+Yes. The SDK ships plain scoped CSS. Import `@hzaeonai/kestrel-vue3/style.css` and add
 your own wrapper classes or token overrides; no Tailwind configuration is
 required or shipped. Do not use broad resets that override inputs/buttons inside
 `.kestrel-captcha` after loading the SDK stylesheet unless you have checked the

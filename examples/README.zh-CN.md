@@ -8,7 +8,7 @@
 
 它演示了：
 
-- 导入 `KestrelCaptcha` 与 `@kestrel/vue3/style.css`；
+- 从本地 SDK 导入 `KestrelCaptcha` 和样式表；
 - 把模板引用标注为 `KestrelCaptchaExpose`，并读取带类型的 `VerifiedEvent`；
 - 票据只保留到发出受保护请求为止；
 - 读取登录响应中的 `X-Kestrel-Ticket-Retry-Remaining`，只在最终 `401` 且响应头为正数时保留同一票据并聚焦密码框；

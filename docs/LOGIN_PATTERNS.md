@@ -2,7 +2,7 @@
 
 **English** | [简体中文](zh-CN/LOGIN_PATTERNS.md)
 
-`@kestrel/vue3` is the browser-side verification component. It renders a
+`@hzaeonai/kestrel-vue3` is the browser-side verification component. It renders a
 challenge and returns a short-lived ticket through the `verified` event. It does
 not own accounts, passwords, sessions or authorization, and it does not validate
 tickets. Your application backend verifies the ticket with the separately
@@ -45,7 +45,7 @@ function retryBudget(response: Response): number {
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@kestrel/vue3';
+import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -103,7 +103,7 @@ async function login() {
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@kestrel/vue3';
+import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');

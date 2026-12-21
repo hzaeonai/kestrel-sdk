@@ -38,16 +38,17 @@ Chinese ones.
 
 ## Brand identity
 
-The component owns a small, fixed Aperture K lockup; it is not a CSS token or
-the page's title. The header renders the official Aperture K as a decorative
-inline SVG, followed by the lowercase brand wordmark (`kestrel 锐识` in Chinese,
-`kestrel` in English), a divider and the secondary localized title (`安全验证` /
-`Security check` unless overridden by `title`). The footer repeats the Aperture
-K mark with the lowercase wordmark and is hidden at the narrowest breakpoint.
-The title is a task heading, not the brand mark; a custom `title` changes only
-that secondary heading. Keep the supplied mark's proportions and palette if you
-restyle around it; `theme` changes the server's challenge artwork, not this
-component identity.
+The card displays the built-in Kestrel mark by default. Set `:show-branding="false"` to hide all branding, including the header, footer and idle marks. To show your own logo or text, keep branding enabled and supply the `#brand` slot. The slot appears in the header and replaces all built-in marks.
+
+```vue
+<KestrelCaptcha api-base="/kestrel" scene="login" @verified="onVerified">
+  <template #brand>
+    <img src="/brand/logo.svg" alt="Your company" style="height: 24px; width: auto; max-width: 96px" />
+  </template>
+</KestrelCaptcha>
+```
+
+Use `title` to change the verification heading. Countdown, refresh and instructions remain available. The host owns the slot content and image URL. The server's `theme` setting selects the challenge artwork independently. Changing branding preserves the active challenge and ticket.
 
 ## How styles are delivered
 
@@ -55,7 +56,7 @@ Import the stylesheet once, after or before your own reset — but load your
 overrides after it:
 
 ```ts
-import '@kestrel/vue3/style.css';
+import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
 - All rules are scoped under `.kestrel-captcha`; the CSS does not style elements

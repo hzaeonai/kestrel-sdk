@@ -2,7 +2,7 @@
 
 [English](../FAQ.md) | **简体中文**
 
-这里是 `@kestrel/vue3` v1.0.0 的故障排查与接入问答。SDK 只是浏览器端组件；Kestrel 服务端是单独授权的产品。完整的接入步骤见 [INTEGRATION.md](INTEGRATION.md)，线上契约见 [PROTOCOL.md](PROTOCOL.md)，登录策略见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
+这里是 `@hzaeonai/kestrel-vue3` v2.0.0 的故障排查与接入问答。SDK 只是浏览器端组件；Kestrel 服务端是单独授权的产品。完整的接入步骤见 [INTEGRATION.md](INTEGRATION.md)，线上契约见 [PROTOCOL.md](PROTOCOL.md)，登录策略见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 安装与加载
 
@@ -11,16 +11,16 @@
 在应用入口引入一次样式表：
 
 ```ts
-import '@kestrel/vue3/style.css';
+import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
 CSS 与组件分开导出，不会在运行时自动注入。如果使用了 CSS 框架或加载较晚的重置样式，请确认打包器输出了包的样式表，并确保重置样式没有覆盖组件样式。所有规则都限定在 `.kestrel-captcha` 下。
 
-### `npm install @kestrel/vue3` 找不到包
+### `npm install @hzaeonai/kestrel-vue3` 找不到包
 
-目前没有发布到公共 npm 源。请安装发布压缩包（`npm install ./kestrel-vue3-1.0.0.tgz`），或从源码自行构建（`npm ci && npm run build && npm pack`）。包名是 `@kestrel/vue3`。
+运行 `npm install @hzaeonai/kestrel-vue3@2.0.0`。如果 npm 返回 `404`，检查默认 registry 和 `@hzaeonai` 作用域的 registry 是否能访问 [该 npm 包](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3)。无法访问公共源时，可安装对应版本的交付 tgz。
 
-[examples/vue-quickstart](../../examples/vue-quickstart) 中的 `"@kestrel/vue3": "file:../.."` 依赖指向仓库根目录。请先在根目录构建 SDK（`npm run build`），再安装示例自己的依赖。示例只是参考应用，不包含服务端。
+[examples/vue-quickstart](../../examples/vue-quickstart) 中的 `file:../..` 依赖指向仓库根目录，示例使用该版本源码定义的 SDK 包名。请先在根目录构建 SDK（`npm run build`），再安装示例自己的依赖。示例只是参考应用，不包含服务端。
 
 ### 题目一直加载不出来，或者直接报错
 
@@ -171,7 +171,7 @@ SDK 提供 `appearance="light" | "dark"`，但不会自己读取 `prefers-color-
 
 ### 可以配合 Tailwind 或其他 CSS 框架吗？
 
-可以。SDK 提供普通的局部 CSS。引入 `@kestrel/vue3/style.css` 后，可以添加自己的外层类名或覆盖令牌；不需要也不提供 Tailwind 配置。加载 SDK 样式后，不要用宽泛的重置样式覆盖 `.kestrel-captcha` 内的输入框或按钮，除非你已经检查过焦点与对比度状态。
+可以。SDK 提供普通的局部 CSS。引入 `@hzaeonai/kestrel-vue3/style.css` 后，可以添加自己的外层类名或覆盖令牌；不需要也不提供 Tailwind 配置。加载 SDK 样式后，不要用宽泛的重置样式覆盖 `.kestrel-captcha` 内的输入框或按钮，除非你已经检查过焦点与对比度状态。
 
 ## 隐私与遥测
 

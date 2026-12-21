@@ -17,7 +17,7 @@
 
 **本仓库提供什么**
 
-`@kestrel/vue3` 是采用 Apache-2.0 的 Vue 3.2+ 浏览器 SDK，提供类型声明、ESM 和 UMD 构建与一份样式表，运行时只依赖宿主的 Vue。要跑通受保护的请求，需要获取并配置独立授权的 Kestrel 自托管后端。下面的接入方式把 Spring Boot Starter 嵌入业务应用。
+`@hzaeonai/kestrel-vue3` 是采用 Apache-2.0 的 Vue 3.2+ 浏览器 SDK，提供类型声明、ESM 和 UMD 构建与一份样式表，运行时只依赖宿主的 Vue。要跑通受保护的请求，需要获取并配置独立授权的 Kestrel 自托管后端。下面的接入方式把 Spring Boot Starter 嵌入业务应用。
 
 ## 界面截图
 
@@ -91,15 +91,15 @@
 
 ## 安装
 
-在已有的 Vue 3 项目中，使用通过 Kestrel 分发渠道获取的 SDK 压缩包。以 SDK 1.0.0 为例，把压缩包放到项目目录后运行：
+在 Vue 3.2+ 业务前端中从 [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3) 安装 SDK。
 
 ```bash
-npm install ./kestrel-vue3-1.0.0.tgz
+npm install @hzaeonai/kestrel-vue3@2.0.0
 ```
 
-也可以用 Node.js 20+ 从源码构建。在本仓库根目录执行 `npm ci`，再执行 `npm pack`。后者会构建 SDK 并输出压缩包名称。将生成的文件复制到业务项目目录后再安装。
+以下示例对应上述 npm 发行版。无法访问公共 npm 源时，可安装交付包内对应版本的 tgz。使用 Node.js 20+ 从源码打包时，在仓库根目录运行 `npm ci` 和 `npm pack`。包名和版本以所用源码的 `package.json` 为准，安装时使用 `npm pack` 输出的文件名。
 
-ESM 项目从 `@kestrel/vue3` 导入组件，从 `@kestrel/vue3/style.css` 引入样式。使用 script 标签时，先加载 Vue 3.2+，再加载 `dist/kestrel-vue3.umd.cjs` 和 `dist/style.css`，组件入口为 `KestrelVue3.KestrelCaptcha`。
+ESM 项目从 `@hzaeonai/kestrel-vue3` 导入组件，从 `@hzaeonai/kestrel-vue3/style.css` 引入样式。使用 script 标签时，先加载 Vue 3.2+，再加载 `dist/kestrel-vue3.umd.cjs` 和 `dist/style.css`，组件入口为 `KestrelVue3.KestrelCaptcha`。
 
 ## 保护一次登录
 
@@ -110,8 +110,8 @@ ESM 项目从 `@kestrel/vue3` 导入组件，从 `@kestrel/vue3/style.css` 引�
 ```vue
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -300,7 +300,7 @@ const state = captcha.value?.getState();
 本包使用严格 TypeScript 编写，并为组件、属性、事件、状态与协议类型提供声明。模板引用可以沿用登录示例中的类型，事件回调则用对应的载荷类型。
 
 ```ts
-import { type VerifiedEvent, type FailedEvent } from '@kestrel/vue3';
+import { type VerifiedEvent, type FailedEvent } from '@hzaeonai/kestrel-vue3';
 
 function ticketLifetime(event: VerifiedEvent) {
   return event.expiresIn;
@@ -333,7 +333,7 @@ function onFailed(event: FailedEvent) {
 
 ### 外观与样式
 
-只需引入一次 `@kestrel/vue3/style.css`。所有样式都限定在 `.kestrel-captcha` 下，颜色、圆角与阴影来自根节点声明的 `--kst-*` 自定义属性。在 SDK 样式之后加载的包装选择器中覆盖它们：
+只需引入一次 `@hzaeonai/kestrel-vue3/style.css`。所有样式都限定在 `.kestrel-captcha` 下，颜色、圆角与阴影来自根节点声明的 `--kst-*` 自定义属性。在 SDK 样式之后加载的包装选择器中覆盖它们：
 
 ```css
 .captcha-zone .kestrel-captcha {
@@ -377,7 +377,7 @@ function onFailed(event: FailedEvent) {
 
 ## 运行开销
 
-1.0.0 的 Vite 生产构建输出约 **21.75 kB 的 gzip 压缩 ESM** 和 **4.73 kB 的 CSS**。该体积不含 Vue、业务代码与服务端返回的题图。
+2.0.0 的 Vite 生产构建输出约 **21.85 kB 的 gzip 压缩 ESM** 和 **4.74 kB 的 CSS**。该体积不含 Vue、业务代码与服务端返回的题图。
 
 直接放行路径只需一次验证请求。出题时，用户作答后增加一次校验请求。两条路径最后都提交同一个业务请求，示例中的 Spring Boot 宿主在进程内完成票据校验。
 

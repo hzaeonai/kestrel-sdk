@@ -2,7 +2,7 @@
 
 **English** | [简体中文](zh-CN/PROTOCOL.md)
 
-This document describes the HTTP protocol used by `@kestrel/vue3` v1.0.0. The
+This document describes the HTTP protocol used by `@hzaeonai/kestrel-vue3` v2.0.0. The
 Kestrel server is a separately licensed product; this specification exists so
 that SDK users, integrators and auditors can understand the wire contract
 without the server source. The SDK is the browser client covered by
@@ -64,7 +64,7 @@ use the HTTP statuses listed under [errors](#errors-and-status-codes).
   "theme": "ridge-dawn",
   "locale": "en-US",
   "client": {
-    "sdkVersion": "1.0.0",
+    "sdkVersion": "2.0.0",
     "timezone": "Asia/Shanghai",
     "language": "en-US",
     "signals": {
@@ -738,7 +738,7 @@ curl -sS -X POST "$BASE/v1/challenge" \
     "scene": "login",
     "locale": "en-US",
     "client": {
-      "sdkVersion": "1.0.0",
+      "sdkVersion": "2.0.0",
       "timezone": "Asia/Shanghai",
       "language": "en-US",
       "signals": {
@@ -802,7 +802,7 @@ const challenge = await fetch(`${base}/v1/challenge`, {
     scene: 'login',
     locale: 'en-US',
     client: {
-      sdkVersion: '1.0.0',
+      sdkVersion: '2.0.0',
       timezone: 'Asia/Shanghai',
       language: 'en-US',
       signals: { webdriver: false, language: 'en-US', timezone: 'Asia/Shanghai' },
@@ -849,7 +849,7 @@ localization and the retry policy described above.
 - **Protocol 1.0.** Requests send `"apiVersion": "1.0"`; responses carry
   `apiVersion` and (for challenge responses) `protocolVersion`, both `"1.0"`.
   The server accepts `"1"` or `"1.0"` and rejects other non-empty values with
-  `400 KESTREL_BAD_REQUEST`. SDK version 1.0.0 implements this protocol.
+  `400 KESTREL_BAD_REQUEST`. SDK version 2.0.0 implements this protocol.
 - **Additive changes.** Within the 1.x line, servers may add optional response
   fields. The SDK ignores unknown fields, and unknown extra `params` entries are
   dropped. Clients should not depend on fields that are not documented here.
@@ -861,10 +861,10 @@ localization and the retry policy described above.
 - **Errors are branched on codes.** Treat `code` (and HTTP status) as the stable
   contract. `message` is diagnostic and may be localized differently or
   reworded. New error codes fall back to the SDK's localized generic message.
-- **SDK 1.x.** Additive props, events, exports and CSS tokens are non-breaking.
+- **SDK compatibility.** Additive props, events, exports and CSS tokens are non-breaking.
   Breaking changes to public props/events/types/DOM hooks follow semantic
   versioning. The protocol major version and the package major version are
-  independent; `SDK_VERSION` is exported as `1.0.0` and `API_VERSION` as `1.0`.
+  independent; `SDK_VERSION` is exported as `2.0.0` and `API_VERSION` as `1.0`.
 - **Client/server upgrades.** Keep the server and SDK compatible within `/v1`.
   When a new challenge type is added, upgrade the server first (it issues the
   new type only when configured), then the SDK before enabling recipes that use

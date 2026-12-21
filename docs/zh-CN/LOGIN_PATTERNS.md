@@ -2,7 +2,7 @@
 
 [English](../LOGIN_PATTERNS.md) | **简体中文**
 
-`@kestrel/vue3` 是浏览器端的验证组件。它渲染题目，并通过 `verified` 事件交付一张短期票据。它不管理账号、密码、会话或授权，也不校验票据。你的应用后端必须先通过单独授权的 Kestrel 服务端校验票据，再校验凭据或执行受保护操作。
+`@hzaeonai/kestrel-vue3` 是浏览器端的验证组件。它渲染题目，并通过 `verified` 事件交付一张短期票据。它不管理账号、密码、会话或授权，也不校验票据。你的应用后端必须先通过单独授权的 Kestrel 服务端校验票据，再校验凭据或执行受保护操作。
 
 ## 选择验证放在哪一步
 
@@ -35,7 +35,7 @@ function retryBudget(response: Response): number {
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@kestrel/vue3';
+import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -93,7 +93,7 @@ async function login() {
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@kestrel/vue3';
+import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');

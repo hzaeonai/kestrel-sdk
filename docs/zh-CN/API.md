@@ -2,7 +2,7 @@
 
 [English](../API.md) | **简体中文**
 
-本参考覆盖 `@kestrel/vue3` v1.0.0 的全部公开接口：组件、属性、事件、暴露的方法、状态、协议类型、纯函数与无障碍行为。线上的 HTTP 端点、JSON 结构与错误状态见 [PROTOCOL.md](PROTOCOL.md)。接入示例见 [INTEGRATION.md](INTEGRATION.md) 与 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
+本参考覆盖 `@hzaeonai/kestrel-vue3` v2.0.0 的全部公开接口：组件、属性、事件、暴露的方法、状态、协议类型、纯函数与无障碍行为。线上的 HTTP 端点、JSON 结构与错误状态见 [PROTOCOL.md](PROTOCOL.md)。接入示例见 [INTEGRATION.md](INTEGRATION.md) 与 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 导入与导出
 
@@ -14,17 +14,17 @@ import KestrelCaptcha, {
   type KestrelCaptchaExpose,
   type VerifiedEvent,
   type ChallengeType,
-} from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+} from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
-包信息：`name: "@kestrel/vue3"`、`version: "1.0.0"`、许可证 `Apache-2.0`、`"type": "module"`。`exports` 映射包含 `.`、`./style.css` 与 `./package.json`。`peerDependencies` 只有 `vue: "^3.2.0"`；没有运行时依赖。为不读取 `exports` 的工具，包还提供了 `main`（`./dist/kestrel-vue3.umd.cjs`）、`module`（`./dist/kestrel-vue3.js`）与 `types`（`./dist/index.d.ts`）。
+包信息：`name: "@hzaeonai/kestrel-vue3"`、`version: "2.0.0"`、许可证 `Apache-2.0`、`"type": "module"`。`exports` 映射包含 `.`、`./style.css` 与 `./package.json`。`peerDependencies` 只有 `vue: "^3.2.0"`；没有运行时依赖。为不读取 `exports` 的工具，包还提供了 `main`（`./dist/kestrel-vue3.umd.cjs`）、`module`（`./dist/kestrel-vue3.js`）与 `types`（`./dist/index.d.ts`）。
 
 ### 导出的常量
 
 | 常量 | 值 / 内容 |
 |---|---|
-| `SDK_VERSION` | `"1.0.0"` |
+| `SDK_VERSION` | `"2.0.0"` |
 | `API_VERSION` | `"1.0"` |
 | `DEFAULT_LOCALE` | `"zh-CN"` |
 | `REQUEST_TIMEOUT_MS` | `15000` |
@@ -58,6 +58,7 @@ interface KestrelCaptchaProps {
   theme?: string;
   locale?: string;
   title?: string;
+  showBranding?: boolean;
   mode?: CaptchaMode;
   appearance?: CaptchaAppearance;
   preferredType?: ChallengeType;
@@ -77,6 +78,7 @@ interface KestrelCaptchaProps {
 | `theme` | `string` | `undefined` | 可选的服务端视觉主题 id，仅在值为真时加入请求。不是 CSS 主题。内置主题共 16 套：10 套 photo 用于 `SLIDER`/`ROTATE`（默认 `ridge-dawn`），6 套 studio 用于点选/配对/计数（默认 `paper-studio`）；缺失、未知或跨家族 id 会被服务端忽略并回退到家族默认值。请始终以响应里的 `challenge.theme` 为准。 |
 | `locale` | `string` | `'zh-CN'` | 界面与题面语言。`en`、`en-*` 标签（不区分大小写，接受 `_`）变为 `en-US`；中文及其他任何标签变为 `zh-CN`。规范化结果既用于组件文案，也作为 `locale` 与 `client.language` 发送。改变它会触发重新加载并丢弃当前票据。 |
 | `title` | `string` | 本地化默认值（`安全验证` / `Security check`） | 会先去除首尾空白；非空值替换本地化的次级卡片标题，不做翻译。空值或纯空白回退到该语言的默认标题。Aperture K 头部与字标不受影响。 |
+| `showBranding` | `boolean` | `true` | 隐藏或显示内置标识与自定义 `brand` 插槽。只影响显示，保留当前题目和票据。 |
 | `mode` | `'inline' \| 'modal'` | `'inline'` | 内嵌模式原地渲染卡片。弹窗模式在打开时把对话框传送到 `body`；请用暴露的 `open()` / `close()` 操作。从弹窗切回内嵌会关闭已打开的对话框。 |
 | `appearance` | `'light' \| 'dark'` | `'light'` | 通过 `data-appearance` 选择令牌集。纯视觉变化，不会重新加载题目。 |
 | `preferredType` | `ChallengeType` | `undefined` | 实验室/测试提示，仅在提供时发送。只有运营方策略允许该场景使用偏好（例如实验室的精确 `demo` 场景）且存在合规配方时，服务端才会考虑；否则忽略。生产登录/业务动作流程不要传。 |
@@ -85,6 +87,10 @@ interface KestrelCaptchaProps {
 | `requestTimeoutMs` | `number` | `30000` | 每次出题与校验请求的超时。有限数值在闭区间 `1000..120000` 内原样使用；缺失、非数值、非有限或超出范围时回退到 `30000`。直接调用 `postJson` / 请求辅助函数时独立使用 `normalizePostJsonTimeoutMs`：同一合法范围，省略或非法 `timeoutMs` 回退 `15000`。 |
 | `autoLoad` | `boolean` | `true` | 为 `true` 时，组件在挂载与影响请求的属性变化后自动加载题目。为 `false` 时显示开始按钮；弹窗模式在调用 `open()` 时加载。 |
 | `headers` | `Record<string, string>` | `undefined` | 合并到 SDK 默认请求头（`Accept`、`Content-Type`）之上的自定义请求头，适用于 CSRF 令牌等场景。不要在浏览器端放置密钥。 |
+
+### 品牌插槽
+
+`#brand` 在卡片头部渲染接入方的 Logo 或文字，并移除各处默认品牌标识。示例见[品牌识别](THEMING.md#品牌识别)。
 
 ### 响应式行为
 
@@ -451,7 +457,7 @@ function requestVerify(apiBase: string, request: VerifyRequest, options?: PostJs
 
 `ChallengeRequestOptions` 包含必填的 `scene`，以及可选的 `locale`、`siteKey`、`theme`、`preferredType`、`preferredRecipe` 与 `telemetryLevel`。`PostJsonOptions` 为 `{ headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }`。`postJson`、`requestChallenge` 与 `requestVerify` 用 `normalizePostJsonTimeoutMs(value)` 校验 `timeoutMs`：闭区间 `1000..120000` 内的有限数值原样使用，省略或非法值（例如 0、负数、NaN、Infinity、字符串或越界值）回退到 `REQUEST_TIMEOUT_MS`（`15000`）。`normalizeRequestTimeoutMs(value)` 是组件的属性规范化函数：同样保留该区间，其他输入返回 `DEFAULT_REQUEST_TIMEOUT_MS`（`30000`）。两个规范化函数彼此独立，组件与直接辅助函数各有自己的回退值。
 
-`buildChallengeRequest` 会规范化语言，并把结果同时用于 `request.locale` 与 `request.client.language`。它用 `collectSignals(options.telemetryLevel ?? 'full')` 采集信号，总是添加 `sdkVersion: "1.0.0"`，且仅在传入值为真时加入可选字段。`telemetryLevel: 'off'` 时，`client.signals` 为 `{}`，不访问任何环境 API，`client.timezone` 是固定占位 `"UTC"`，且不带 `automationHints` 或 `privacyMode`。例如：
+`buildChallengeRequest` 会规范化语言，并把结果同时用于 `request.locale` 与 `request.client.language`。它用 `collectSignals(options.telemetryLevel ?? 'full')` 采集信号，总是添加 `sdkVersion: "2.0.0"`，且仅在传入值为真时加入可选字段。`telemetryLevel: 'off'` 时，`client.signals` 为 `{}`，不访问任何环境 API，`client.timezone` 是固定占位 `"UTC"`，且不带 `automationHints` 或 `privacyMode`。例如：
 
 ```ts
 const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: 'portal' });
@@ -461,7 +467,7 @@ const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: '
 //   locale: 'en-US',
 //   siteKey: 'portal',
 //   client: {
-//     sdkVersion: '1.0.0',
+//     sdkVersion: '2.0.0',
 //     timezone: 'Asia/Shanghai',
 //     language: 'en-US',
 //     signals: { /* 完整信号集，以及规范化后的请求语言 */ }

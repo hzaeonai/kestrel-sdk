@@ -21,8 +21,7 @@ styles, examples and documentation are welcome.
 
 ## Development setup
 
-Requirements: Node 20 or newer (the current build was verified on Node 24.16.0)
-and npm. There are no runtime dependencies besides the `vue` peer.
+Requirements: Node 20 or newer and npm. There are no runtime dependencies besides the `vue` peer. The release build was verified on Node 24.16.0. On Node 26, set `NODE_OPTIONS=--no-webstorage` for Vitest so its component tests use jsdom Web Storage.
 
 ```bash
 npm ci
@@ -38,8 +37,8 @@ npm pack
   Playwright scenarios plus three axe-core WCAG 2 A/AA audits. Without a
   browser it prints a clear SKIP; pass `--require-chrome` (as CI does) to make
   that a failure. See `package.json` for the exact commands.
-- `npm pack` triggers `prepack` (a rebuild) and writes
-  `kestrel-vue3-1.0.0.tgz`.
+- `npm pack` runs `prepack` to rebuild the SDK and prints the tarball filename.
+  The package name and version come from the checkout’s `package.json`.
 
 Run the relevant checks before opening a pull request. CI runs the same steps
 with `npm pack` on Node 20.x, 22.x and 24.x. The Vitest suite currently reports

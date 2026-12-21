@@ -2,7 +2,7 @@
 
 **English** | [简体中文](zh-CN/INTEGRATION.md)
 
-This guide walks through adding `@kestrel/vue3` to a Vue 3 application: installing
+This guide walks through adding `@hzaeonai/kestrel-vue3` to a Vue 3 application: installing
 it, registering the component, wiring the login form to a backend login endpoint,
 using modal mode, customizing theme and locale, and mounting it safely in Nuxt
 or another SSR framework.
@@ -25,21 +25,16 @@ see [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md).
   integration before it checks credentials.
 - Node 20 or newer for building the SDK from source.
 
-Install the SDK from the release tarball, or build it from a checkout:
+From your application directory, install the SDK from [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3).
 
 ```bash
-# From a release artifact
-npm install ./kestrel-vue3-1.0.0.tgz
-
-# Or build the tarball from a checkout
-npm ci
-npm run build
-npm pack
-npm install ./kestrel-vue3-1.0.0.tgz   # run in your application
+npm install @hzaeonai/kestrel-vue3@2.0.0
 ```
 
-There is no public npm registry release yet. Do not use
-`npm install @kestrel/vue3` with a remote registry and expect it to resolve.
+If your environment cannot reach the public registry, use the matching tarball
+from your delivery. You can also run `npm ci` and `npm pack` in the SDK source
+checkout, then install the tarball reported by `npm pack` in your application.
+Use the checkout’s `package.json` for its name and version. The examples below target the npm release above.
 
 ## Register the component (vanilla Vue 3)
 
@@ -49,8 +44,8 @@ stylesheet once:
 ```ts
 // main.ts
 import { createApp } from 'vue';
-import KestrelCaptcha from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import KestrelCaptcha from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 import App from './App.vue';
 
 createApp(App).component('KestrelCaptcha', KestrelCaptcha).mount('#app');
@@ -60,14 +55,14 @@ Local imports work equally well and are the recommended style in `<script setup>
 
 ```vue
 <script setup lang="ts">
-import { KestrelCaptcha } from '@kestrel/vue3';
+import { KestrelCaptcha } from '@hzaeonai/kestrel-vue3';
 </script>
 ```
 
 The package exports the component as both the default and a named export. If you
 already import CSS through a global entry, do not import `style.css` again in
 every component; one import is enough. Component CSS is loaded from the package
-export `@kestrel/vue3/style.css`, not injected automatically at runtime.
+export `@hzaeonai/kestrel-vue3/style.css`, not injected automatically at runtime.
 
 ## Vue 3 single-file component
 
@@ -81,7 +76,7 @@ import {
   KestrelCaptcha,
   type KestrelCaptchaExpose,
   type VerifiedEvent,
-} from '@kestrel/vue3';
+} from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -311,7 +306,7 @@ import {
   KestrelCaptcha,
   type KestrelCaptchaExpose,
   type VerifiedEvent,
-} from '@kestrel/vue3';
+} from '@hzaeonai/kestrel-vue3';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
 const username = ref('');
@@ -508,7 +503,7 @@ watch(
 </style>
 ```
 
-Load this override CSS after `@kestrel/vue3/style.css`. If you support
+Load this override CSS after `@hzaeonai/kestrel-vue3/style.css`. If you support
 `appearance="dark"`, also define the dark values (or scope your overrides to
 `[data-appearance='light']`) so the dark token set stays legible.
 
@@ -523,8 +518,8 @@ In Nuxt 3, wrap the component in `<ClientOnly>`:
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { KestrelCaptcha, type VerifiedEvent } from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import { KestrelCaptcha, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 
 const ticket = ref('');
 
@@ -553,8 +548,8 @@ needed:
 
 ```ts
 // plugins/kestrel.client.ts
-import KestrelCaptcha from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+import KestrelCaptcha from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 
 export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.vueApp.component('KestrelCaptcha', KestrelCaptcha);
@@ -571,7 +566,7 @@ For other Vue SSR setups, guard rendering with a mounted flag:
 ```vue
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { KestrelCaptcha } from '@kestrel/vue3';
+import { KestrelCaptcha } from '@hzaeonai/kestrel-vue3';
 
 const mounted = ref(false);
 onMounted(() => {

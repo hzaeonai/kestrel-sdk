@@ -2,7 +2,7 @@
 
 **English** | [简体中文](zh-CN/API.md)
 
-This reference covers the complete public surface of `@kestrel/vue3` v1.0.0:
+This reference covers the complete public surface of `@hzaeonai/kestrel-vue3` v2.0.0:
 the component, props, events, exposed methods, state, protocol types, pure
 helpers and accessibility behaviour. Wire-level details (HTTP endpoints, JSON
 shapes and error statuses) are in [PROTOCOL.md](PROTOCOL.md). Integration
@@ -21,11 +21,11 @@ import KestrelCaptcha, {
   type KestrelCaptchaExpose,
   type VerifiedEvent,
   type ChallengeType,
-} from '@kestrel/vue3';
-import '@kestrel/vue3/style.css';
+} from '@hzaeonai/kestrel-vue3';
+import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
-Package metadata: `name: "@kestrel/vue3"`, `version: "1.0.0"`, license
+Package metadata: `name: "@hzaeonai/kestrel-vue3"`, `version: "2.0.0"`, license
 `Apache-2.0`, `"type": "module"`. The `exports` map contains `.`, `./style.css`
 and `./package.json`. `peerDependencies` contains only `vue: "^3.2.0"`; there
 are no runtime dependencies. The package also publishes `main`
@@ -36,7 +36,7 @@ are no runtime dependencies. The package also publishes `main`
 
 | Constant | Value / contents |
 |---|---|
-| `SDK_VERSION` | `"1.0.0"` |
+| `SDK_VERSION` | `"2.0.0"` |
 | `API_VERSION` | `"1.0"` |
 | `DEFAULT_LOCALE` | `"zh-CN"` |
 | `REQUEST_TIMEOUT_MS` | `15000` |
@@ -71,6 +71,7 @@ interface KestrelCaptchaProps {
   theme?: string;
   locale?: string;
   title?: string;
+  showBranding?: boolean;
   mode?: CaptchaMode;
   appearance?: CaptchaAppearance;
   preferredType?: ChallengeType;
@@ -90,6 +91,7 @@ interface KestrelCaptchaProps {
 | `theme` | `string` | `undefined` | Optional server-side visual theme id, added only when truthy. Not a CSS theme. The built-in set has ten photo themes for `SLIDER`/`ROTATE` (`ridge-dawn` default) and six studio themes for pick/pair/count (`paper-studio` default); the server ignores a missing, unknown or cross-family id and falls back to the family default. Always read the returned `challenge.theme`. |
 | `locale` | `string` | `'zh-CN'` | UI and prompt language. Any `en`, `en-*` tag (case-insensitive, `_` accepted) becomes `en-US`; Chinese and every other tag become `zh-CN`. The normalized value is used for copy and sent as both `locale` and `client.language`. Changing it triggers a reload and discards the current ticket. |
 | `title` | `string` | localized default | Trims the value; a non-empty value replaces the localized secondary card title (`安全验证` / `Security check`). No translation is applied. Empty/whitespace falls back to the locale default. The Aperture K header/wordmark is not changed. |
+| `showBranding` | `boolean` | `true` | Shows or hides the built-in marks and the custom `brand` slot. Presentation-only. The current challenge and ticket are preserved. |
 | `mode` | `'inline' \| 'modal'` | `'inline'` | Inline renders the card in place. Modal teleports a dialog to `body` when open; use the exposed `open()` / `close()`. Changing from modal to inline closes an open dialog. |
 | `appearance` | `'light' \| 'dark'` | `'light'` | Selects the token set via `data-appearance`. Purely visual; changing it does not reload the challenge. |
 | `preferredType` | `ChallengeType` | `undefined` | Lab/test hint sent only when provided. The server considers it only when its policy allows preference for that scene (for example the exact `demo` scene of a lab) and an eligible recipe exists; otherwise it is ignored. Omit in production login/action flows. |
@@ -98,6 +100,10 @@ interface KestrelCaptchaProps {
 | `requestTimeoutMs` | `number` | `30000` | Timeout for each challenge and verify request. Finite values in the inclusive range `1000..120000` are kept; missing, non-numeric, non-finite or out-of-range values fall back to `30000`. Direct `postJson` / request-helper calls use `normalizePostJsonTimeoutMs` independently: the same range, with an omitted or invalid `timeoutMs` falling back to `15000`. |
 | `autoLoad` | `boolean` | `true` | With `true`, the component loads a challenge on mount and after request-affecting prop changes. With `false`, it shows a start button; in modal mode the challenge loads when `open()` is called. |
 | `headers` | `Record<string, string>` | `undefined` | Custom headers merged over the SDK's defaults (`Accept`, `Content-Type`) for challenge and verify requests. Useful for CSRF tokens. Never ship secrets in a browser. |
+
+### Brand slot
+
+`#brand` renders the host logo or text in the card header and replaces all built-in marks. See [Brand identity](THEMING.md#brand-identity) for an example.
 
 ### Reactivity
 
@@ -535,7 +541,7 @@ so the component and direct helpers each keep their own fallback.
 `buildChallengeRequest` normalizes the locale and uses the resulting value for
 both `request.locale` and `request.client.language`. It collects signals with
 `collectSignals(options.telemetryLevel ?? 'full')`, always adds
-`sdkVersion: "1.0.0"`, and includes optional fields only when the supplied value
+`sdkVersion: "2.0.0"`, and includes optional fields only when the supplied value
 is truthy. With `telemetryLevel: 'off'`, `client.signals` is `{}`, no
 environment API is touched, `client.timezone` is the fixed placeholder `"UTC"`,
 and there is no `automationHints` or `privacyMode` property. For example:
@@ -548,7 +554,7 @@ const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: '
 //   locale: 'en-US',
 //   siteKey: 'portal',
 //   client: {
-//     sdkVersion: '1.0.0',
+//     sdkVersion: '2.0.0',
 //     timezone: 'Asia/Shanghai',
 //     language: 'en-US',
 //     signals: { /* full signal set, plus the normalized request language */ }

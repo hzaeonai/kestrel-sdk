@@ -33,14 +33,24 @@ SDK 提供一份自包含的样式表、一组 `--kst-*` 自定义属性，以�
 
 ## 品牌识别
 
-组件自带一套固定的小型 Aperture K lockup；它不属于 CSS 令牌，也不是页面标题。头部以装饰性内联 SVG 绘制官方 Aperture K，后接小写品牌字标（中文 `kestrel 锐识`，英文 `kestrel`）、分隔线以及本地化次级标题（默认 `安全验证` / `Security check`，可被 `title` 覆盖）。页脚重复 Aperture K 与小写字标，并在最窄断点隐藏。标题是任务标题，不是品牌标志；自定义 `title` 只替换该次级标题。围绕它定制样式时请保持官方标志的比例与配色；`theme` 改变服务端题目画面，不改变组件品牌标识。
+验证卡片默认显示 Kestrel 品牌。设置 `:show-branding="false"` 可隐藏头部、页脚及待开始状态中的品牌标识。需要客户自己的 Logo 或品牌文字时，保持品牌显示开启并提供 `#brand` 插槽。插槽显示在卡片头部，各处的内置标识随之移除。
+
+```vue
+<KestrelCaptcha api-base="/kestrel" scene="login" @verified="onVerified">
+  <template #brand>
+    <img src="/brand/logo.svg" alt="客户名称" style="height: 24px; width: auto; max-width: 96px" />
+  </template>
+</KestrelCaptcha>
+```
+
+用 `title` 设置验证标题。倒计时、刷新按钮和操作提示始终按验证状态显示。插槽内容和图片地址由接入方管理。服务端 `theme` 单独控制拼图题面。切换品牌显示会保留当前题目和票据。
 
 ## 样式如何交付
 
 引入一次样式表，可以放在自己的重置样式之前或之后，但覆盖样式要放在它之后：
 
 ```ts
-import '@kestrel/vue3/style.css';
+import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
 - 所有规则都限定在 `.kestrel-captcha` 下；样式不会影响组件子树之外的元素。`@keyframes` 名称以 `kst-` 为前缀。

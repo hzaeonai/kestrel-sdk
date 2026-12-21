@@ -1,6 +1,6 @@
 # Support
 
-This repository covers the **open-source `@kestrel/vue3` browser SDK**. It does
+This repository covers the **open-source `@hzaeonai/kestrel-vue3` browser SDK**. It does
 not contain the Kestrel server. Server installation, configuration, licensing,
 risk policy and ticket-verification behavior are supported separately by the
 Kestrel server vendor through your commercial channel.
