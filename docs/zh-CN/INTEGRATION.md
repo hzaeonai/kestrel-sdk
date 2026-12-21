@@ -181,10 +181,9 @@ async function login() {
 浏览器端的流程是：
 
 1. `KestrelCaptcha` 携带场景、语言与信号，向 `/v1/challenge` 发起请求。
-2. 服务端返回题目（或返回 `ALLOW` 与票据）。
-3. 用户完成题目；SDK 把答案与遥测提交到 `/v1/verify`。
-4. 服务端返回 `PASS` 与票据，或返回错误。SDK 通过 `verified` 交付票据。
-5. 前端携带票据调用自己的后端。后端先通过 Kestrel 服务端的票据校验集成消费票据，**然后**校验凭据并执行受保护操作。
+2. 若返回 `ALLOW`，SDK 已经拿到票据。若返回 `CHALLENGE`，SDK 展示返回的题目，随后把答案与遥测提交到 `/v1/verify`。这条路径只有在返回 `PASS` 时才会获得票据。
+3. 两种成功路径都触发 `verified`，由业务登录表单向自己的接口提交票据和凭据。
+4. 在 Spring Boot 接入方式中，Starter 运行在业务应用进程内。`@KestrelProtected("login")` 拦截器先消费 `login` 场景的票据，业务处理方法再校验凭据、执行业务操作并建立会话。
 
 与框架无关的后端伪代码（`consumeKestrelTicket` 代表你所接入的 Kestrel 服务端票据校验调用，不是本 SDK 导出的 HTTP 接口）：
 

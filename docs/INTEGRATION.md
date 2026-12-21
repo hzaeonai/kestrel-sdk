@@ -212,13 +212,9 @@ messages, lives in [examples/vue-quickstart](../examples/vue-quickstart).
 The browser flow is:
 
 1. `KestrelCaptcha` posts to `/v1/challenge` with the scene, locale and signals.
-2. The server answers with a challenge (or `ALLOW` plus a ticket).
-3. The user solves it; the SDK posts the answer and telemetry to `/v1/verify`.
-4. The server answers `PASS` and a ticket, or an error. The SDK emits `verified`
-   with the ticket.
-5. Your frontend calls your backend with the ticket. Your backend consumes the
-   ticket through the Kestrel server's ticket-verification integration, **then**
-   checks credentials and performs the protected action.
+2. On `ALLOW`, the SDK already has a ticket. On `CHALLENGE`, it displays the returned challenge and posts the answer and telemetry to `/v1/verify`. Only `PASS` yields a ticket on that path.
+3. Either successful path emits `verified`. The sign-in form sends the ticket and credentials to its own endpoint.
+4. In the Spring Boot integration, the Starter runs inside your application. The `@KestrelProtected("login")` interceptor consumes the ticket for the `login` scene before the handler checks credentials. That handler performs the business action and creates the session.
 
 Illustrative backend pseudo-code (framework-agnostic; `consumeKestrelTicket`
 stands for the server-side ticket-verification call of your Kestrel integration,
