@@ -34,5 +34,5 @@ Closes #
 - [ ] The matching English and Chinese guides in `docs/` / `docs/zh-CN/` were updated together
 - [ ] No tickets, tokens, answers, target coordinates, customer data or secrets are logged, exposed or committed
 - [ ] No runtime dependencies, remote fonts, CDN assets or third-party analytics were introduced
-- [ ] Backward compatibility within 1.x was preserved, or the breaking change is documented and justified
+- [ ] Backward compatibility within the current major SDK version was preserved, or the breaking change is documented and justified
 - [ ] I have the right to contribute this work under Apache-2.0

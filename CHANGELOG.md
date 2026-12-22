@@ -168,7 +168,5 @@ package version `1.0.0`, Apache-2.0.
 
 - The Kestrel server is a separately licensed self-hosted product and is not
   included in this repository.
-- There is no public npm registry release for 1.0.0; consume the release tarball
-  or build from source.
 - On a platform failure (wrong password, network error), the backend may have
   consumed the ticket; call `reset()` and obtain a new one before retrying.

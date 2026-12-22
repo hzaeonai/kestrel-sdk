@@ -4,9 +4,9 @@
 
 | Version | Supported |
 |---|---|
-| 1.0.x | Yes |
+| 2.x | Latest published release of each SDK package |
 
-Security fixes are released for the current 1.x line. There is no long-term
+Use the current Vue or Web SDK release for security fixes. There is no long-term
 support commitment for pre-release snapshots or forks.
 
 ## Reporting a vulnerability

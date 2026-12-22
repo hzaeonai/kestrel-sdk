@@ -850,7 +850,7 @@ localization and the retry policy described above.
   `apiVersion` and (for challenge responses) `protocolVersion`, both `"1.0"`.
   The server accepts `"1"` or `"1.0"` and rejects other non-empty values with
   `400 KESTREL_BAD_REQUEST`. SDK version 2.0.1 implements this protocol.
-- **Additive changes.** Within the 1.x line, servers may add optional response
+- **Additive changes.** The `/v1` protocol allows servers to add optional response
   fields. The SDK ignores unknown fields, and unknown extra `params` entries are
   dropped. Clients should not depend on fields that are not documented here.
 - **Unknown challenge types are rejected.** A response with an unsupported
