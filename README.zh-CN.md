@@ -2,32 +2,17 @@
   <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
   <h1>Kestrel 锐识前端 SDK</h1>
   <p><strong>给现有登录接入按风险触发的人机验证。</strong> 服务端判定可放行时，用户可以直接登录。需要验证时，一个组件就能呈现服务端选定的题型，并以同一种方式把短时票据交给你的应用。</p>
-  <p><a href="#选择前端-sdk">选择 SDK</a> · <a href="#安装">安装</a> · <a href="#保护一次登录">登录示例</a> · <a href="#界面截图">截图</a> · <a href="#安全性">安全性</a></p>
+  <p><a href="#安装">安装</a> · <a href="#保护一次登录">登录示例</a> · <a href="#界面截图">截图</a> · <a href="#安全性">安全性</a></p>
   <p><a href="#接入流程">接入流程</a> · <a href="#组件-api">组件 API</a> · <a href="#主题与语言">主题与语言</a> · <a href="#仓库结构">源码结构</a></p>
 </div>
 
-## 选择前端 SDK
-
-| 前端框架 | npm 包 | 示例 |
-| --- | --- | --- |
-| **Vue 3.2+** | `@hzaeonai/kestrel-vue3@2.0.1` | [Vue 示例](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/vue-quickstart) |
-| **HTML / JavaScript** | `@hzaeonai/kestrel-web@2.0.1` | [Web Component](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/web-quickstart) |
-| **React 19** | `@hzaeonai/kestrel-web@2.0.1` | [React 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#react-19-and-nextjs) |
-| **Next.js** | `@hzaeonai/kestrel-web@2.0.1` | [Next.js 客户端示例](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/next-quickstart) |
-| **Angular 21** | `@hzaeonai/kestrel-web@2.0.1` | [Angular 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#angular-21) |
-| **Svelte 5** | `@hzaeonai/kestrel-web@2.0.1` | [Svelte 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#svelte-5) |
-
-两份 npm 包均以 Apache-2.0 发布，复用验证组件和服务端协议。下文登录示例使用 Vue 3，其他框架见[示例指南](https://github.com/hzaeonai/kestrel-sdk/blob/main/examples/README.zh-CN.md)。
-
-独立授权的 Kestrel 2.0.1 后端包含 **Spring Boot 4.2 / JDK 21 或 25** 试点候选，以及用于隔离兼容验证的 **Spring Boot 2.7 / JDK 8** 运行线。
-
 <div align="center">
-  <p><a href="docs/screenshots/zh-CN/sdk-banner.png"><img src="docs/screenshots/zh-CN/sdk-banner.png" alt="Kestrel 锐识 Vue 3 SDK 官方宣传图，展示 Aperture K 标志与人机验证组件" /></a></p>
+  <p><a href="docs/screenshots/zh-CN/sdk-banner.png"><img src="docs/screenshots/zh-CN/sdk-banner.png" alt="Kestrel Vue 与 Web SDK，展示滑动拼图和计数验证界面" /></a></p>
 </div>
 
 ## 为什么用 Kestrel 锐识
 
-- **一套组件覆盖多种验证。** 滑块、旋转、点选和计数共用同一个 Vue 组件。由 Kestrel 选择题型并校验答案，调整服务端策略时无需重写表单。
+- **一套组件覆盖多种验证。** 滑块、旋转、点选和计数共用同一套验证组件。由 Kestrel 选择题型并校验答案，调整服务端策略时无需重写表单。
 - **把验证放进现有产品体验。** 可在表单内展示，也可在提交时弹出。组件内置中英文提示、键盘和触屏交互、焦点处理、减少动态效果支持以及浅色和深色外观。
 - **业务方掌握登录流程。** 表单只向自己的登录接口提交凭据。Kestrel 通过服务端票据校验保护该接口，身份校验、会话及页面跳转继续由你的应用负责。
 
@@ -35,7 +20,7 @@
 
 **服务端要求**
 
-要跑通受保护的请求，需要获取并配置独立授权的 Kestrel 自托管后端。下文的 Spring Boot 示例将 Starter 嵌入业务应用。
+受保护的业务请求需要独立授权的 Kestrel 自托管后端。2.0.1 平台的 Spring Boot 4.2 / JDK 21 或 25 用于受控试点，Spring Boot 2.7 / JDK 8 用于隔离兼容验证。下文的 Spring Boot 示例将 Starter 嵌入业务应用。
 
 ## 界面截图
 
@@ -109,17 +94,39 @@
 
 ## 安装
 
-在 Vue 3.2+ 项目可从 npm 安装 Vue SDK。固定版本前，先确认 registry 已提供该版本。
+在业务前端目录按框架选择一个 npm 包。两份 SDK 共用验证组件和服务端协议。
+
+### Vue 3.2+
 
 ```bash
-npm install @hzaeonai/kestrel-vue3
+npm install @hzaeonai/kestrel-vue3@2.0.1
 ```
 
-离线或验证 2.0.1 候选时，可在交付目录运行 `npm install ./sdk/hzaeonai-kestrel-vue3-2.0.1.tgz`。从公开源码构建时，使用 Node.js 24，在 `frontend/sdk` 运行 `npm ci` 和 `npm pack`。HTML、React、Next.js、Angular、Svelte 使用 [Web SDK](https://github.com/hzaeonai/kestrel-sdk/tree/main/frontend/adapters)。
+从 `@hzaeonai/kestrel-vue3` 导入 `KestrelCaptcha`，并加载 `@hzaeonai/kestrel-vue3/style.css`。使用 script 标签时，先加载 Vue 3.2+，再加载 `dist/kestrel-vue3.umd.cjs` 和 `dist/style.css`。UMD 组件入口为 `KestrelVue3.KestrelCaptcha`。见 [Vue 示例](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/vue-quickstart)。
 
-ESM 项目从 `@hzaeonai/kestrel-vue3` 导入组件，从 `@hzaeonai/kestrel-vue3/style.css` 引入样式。使用 script 标签时，先加载 Vue 3.2+，再加载 `dist/kestrel-vue3.umd.cjs` 和 `dist/style.css`，组件入口为 `KestrelVue3.KestrelCaptcha`。
+### HTML、React、Next.js、Angular 和 Svelte
+
+```bash
+npm install @hzaeonai/kestrel-web@2.0.1
+```
+
+在应用入口加载一次 `@hzaeonai/kestrel-web/style.css`。按框架接入组件，将收到的票据交给现有业务接口。
+
+| 前端框架          | 示例                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| HTML / JavaScript | [Web Component 示例](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/web-quickstart)                   |
+| React 19          | [React 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#react-19-and-nextjs) |
+| Next.js           | [客户端组件示例](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/next-quickstart)                      |
+| Angular 21        | [Angular 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#angular-21)        |
+| Svelte 5          | [Svelte 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#svelte-5)           |
+
+离线安装时使用交付包中对应的 2.0.1 TGZ。[各框架示例指南](https://github.com/hzaeonai/kestrel-sdk/blob/main/examples/README.zh-CN.md)列出了启动命令和成功结果。
 
 ## 保护一次登录
+
+### Vue 3 登录示例
+
+其他框架按[安装](#安装)章节接入 Web SDK，把组件返回的票据随现有登录请求提交。
 
 1. 将 Starter 的验证路由暴露在 `/kestrel`，配置 `login` 场景。让 Vue 页面和这些路由处于同一来源，也可通过代理转发。
 2. 在业务 `POST /api/login` 处理方法上加 `@KestrelProtected("login")`。由业务处理方法校验账号密码，成功时建立会话并返回 2xx。示例按后端设置 Cookie 的会话方式编写。如果业务接口返回令牌，在请求成功的分支接入自己的会话逻辑。
@@ -266,6 +273,8 @@ Kestrel 为登录等敏感操作增加一道服务端强制校验。在示例接
 
 ## 组件 API
 
+以下 API 对应 Vue 3 组件。HTML、React、Next.js、Angular 和 Svelte 的适配接口见 [Web SDK 指南](https://github.com/hzaeonai/kestrel-sdk/tree/main/frontend/adapters)。
+
 ### 属性
 
 | 属性               | 类型                           | 默认值       | 说明                                                                                                                                                                                                            |
@@ -399,15 +408,17 @@ function onFailed(event: FailedEvent) {
 
 ## 运行开销
 
-2.0.1 的 Vite 生产构建输出约 **21.85 kB 的 gzip 压缩 ESM** 和 **4.74 kB 的 CSS**。该体积不含 Vue、业务代码与服务端返回的题图。
+Vue SDK 2.0.1 的 Vite 生产构建输出约 **21.85 kB 的 gzip 压缩 ESM** 和 **4.74 kB 的 CSS**。该体积不含 Vue、业务代码与服务端返回的题图。
 
 直接放行路径只需一次验证请求。出题时，用户作答后增加一次校验请求。两条路径最后都提交同一个业务请求，示例中的 Spring Boot 宿主在进程内完成票据校验。
 
 ## 浏览器支持与 SSR
 
-本包面向支持原生 ES2020、Pointer Events、`AbortController` 与 `fetch` 的现代常青浏览器：桌面与移动端的当前版本 Chrome、Edge、Firefox 与 Safari。不支持 Internet Explorer 11。滑块与旋转依赖 Pointer Events，缺少该能力的旧版内嵌 WebView 不受支持。自动化测试套件包含 Node 单元测试、jsdom 组件测试、真实 Chrome 的 Playwright 浏览器套件（11 场景 / 375 断言：键盘采样、`off` 隐私、拦截非法图片地址、弹窗焦点/Escape/滚动、响应式布局与超时）以及 axe-core 对三种浅色状态的 WCAG 2 A/AA 审计（发布记录为 0 违规）。配置的质量检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；自动化检查不能替代你在目标浏览器与辅助技术上的验证，本套件未覆盖 Firefox/Safari 与深色主题 axe 状态。
+Vue SDK 面向支持原生 ES2020、Pointer Events、`AbortController` 与 `fetch` 的现代常青浏览器：桌面与移动端的当前版本 Chrome、Edge、Firefox 与 Safari。不支持 Internet Explorer 11。滑块与旋转依赖 Pointer Events，缺少该能力的旧版内嵌 WebView 不受支持。自动化测试套件包含 Node 单元测试、jsdom 组件测试、真实 Chrome 的 Playwright 浏览器套件（11 场景 / 375 断言：键盘采样、`off` 隐私、拦截非法图片地址、弹窗焦点/Escape/滚动、响应式布局与超时）以及 axe-core 对三种浅色状态的 WCAG 2 A/AA 审计（发布记录为 0 违规）。配置的质量检查见 [CONTRIBUTING.md](CONTRIBUTING.md)；自动化检查不能替代你在目标浏览器与辅助技术上的验证，本套件未覆盖 Firefox/Safari 与深色主题 axe 状态。
 
 **SSR：** 组件实际上只能在浏览器中运行。它使用 `Teleport`、指针坐标测量和每个实例的随机 id，因此不应直接水合服务端渲染出的标记。在 Nuxt 或其他 Vue SSR 项目中，请把它放在仅在客户端渲染的边界内（Nuxt 使用 `<ClientOnly>`），或从仅客户端插件中注册。两种模式见 [docs/zh-CN/INTEGRATION.md](docs/zh-CN/INTEGRATION.md#nuxt-与-ssr)。如果项目不用打包器、而是使用全局 `Vue` 3.2+ 构建，也可以使用 UMD 产物。
+
+Next.js 使用 Web SDK 的 React 适配器，在[客户端组件](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/next-quickstart)内挂载。
 
 ## 开发与测试
 
@@ -451,7 +462,7 @@ kestrel-sdk/
 | [docs/zh-CN/FAQ.md](docs/zh-CN/FAQ.md)                       | CORS、混合内容、加载失败、403/429、语言、Vue/SSR、关闭遥测、图片外链、超时与票据复用 |
 | [docs/zh-CN/ROADMAP.md](docs/zh-CN/ROADMAP.md)               | 未来版本的设想，不构成承诺                                                           |
 | [docs/zh-CN/README.md](docs/zh-CN/README.md)                 | 中文文档索引                                                                         |
-| [examples/README.zh-CN.md](examples/README.zh-CN.md)         | 运行 Vite + Vue 示例                                                                 |
+| [examples/README.zh-CN.md](examples/README.zh-CN.md)         | Vue、HTML、React、Next.js、Angular 和 Svelte 示例                                    |
 | [CHANGELOG.md](CHANGELOG.md)                                 | 版本历史                                                                             |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                           | 开发流程与评审清单                                                                   |
 | [SECURITY.md](SECURITY.md)                                   | 如何私下报告漏洞                                                                     |
@@ -466,4 +477,4 @@ kestrel-sdk/
 
 ## 开源协议
 
-Vue 3 SDK 采用 [Apache License 2.0](LICENSE)。自托管 Kestrel 后端、风险策略、题目生成及票据存储属于独立授权的商业产品。Kestrel、Kestrel 锐识与 Aperture K 标志是项目商标，署名与商标使用范围见 [NOTICE](NOTICE)。
+Vue 3 SDK 和 Web SDK 采用 [Apache License 2.0](LICENSE)。自托管 Kestrel 后端、风险策略、题目生成及票据存储属于独立授权的商业产品。Kestrel、Kestrel 锐识与 Aperture K 标志是项目商标，署名与商标使用范围见 [NOTICE](NOTICE)。

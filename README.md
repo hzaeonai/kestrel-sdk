@@ -2,27 +2,12 @@
   <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
   <h1>Kestrel Frontend SDKs</h1>
   <p><strong>Add risk-adaptive human verification to your sign-in.</strong> When Kestrel clears an attempt, the user can continue without a puzzle. When a check is required, one component renders the server-selected challenge and returns the same short-lived ticket to your application.</p>
-  <p><a href="#choose-an-sdk">Choose an SDK</a> · <a href="#install">Install</a> · <a href="#protect-a-sign-in">Protect a sign-in</a> · <a href="#screenshots">Screenshots</a> · <a href="#security-model">Security</a></p>
+  <p><a href="#install">Install</a> · <a href="#protect-a-sign-in">Protect a sign-in</a> · <a href="#screenshots">Screenshots</a> · <a href="#security-model">Security</a></p>
   <p><a href="#how-the-integration-works">Integration flow</a> · <a href="#component-api">Component API</a> · <a href="#theming-and-language">Theming and language</a> · <a href="#repository-layout">Repository layout</a></p>
 </div>
 
-## Choose an SDK
-
-| Frontend | npm package | Example |
-| --- | --- | --- |
-| **Vue 3.2+** | `@hzaeonai/kestrel-vue3@2.0.1` | [Vue quickstart](examples/vue-quickstart/) |
-| **HTML / JavaScript** | `@hzaeonai/kestrel-web@2.0.1` | [Web Component](examples/web-quickstart/) |
-| **React 19** | `@hzaeonai/kestrel-web@2.0.1` | [React adapter](frontend/adapters/README.md#react-19-and-nextjs) |
-| **Next.js** | `@hzaeonai/kestrel-web@2.0.1` | [Next.js client quickstart](examples/next-quickstart/) |
-| **Angular 21** | `@hzaeonai/kestrel-web@2.0.1` | [Angular adapter](frontend/adapters/README.md#angular-21) |
-| **Svelte 5** | `@hzaeonai/kestrel-web@2.0.1` | [Svelte adapter](frontend/adapters/README.md#svelte-5) |
-
-Both npm packages are published under Apache-2.0. They use the same verification component and server protocol. The sign-in walkthrough below uses Vue 3. See the [framework quickstarts](examples/) for Web SDK integration.
-
-The separately licensed Kestrel 2.0.1 backend has a **Spring Boot 4.2 / JDK 21 or 25** pilot candidate and a **Spring Boot 2.7 / JDK 8** line for isolated compatibility testing.
-
 <div align="center">
-  <p><a href="docs/screenshots/en/sdk-banner.png"><img src="docs/screenshots/en/sdk-banner.png" alt="Official Kestrel Vue 3 SDK artwork with the Aperture K mark and the human verification widget" /></a></p>
+  <p><a href="docs/screenshots/en/sdk-banner.png"><img src="docs/screenshots/en/sdk-banner.png" alt="Kestrel Vue and Web SDKs showing slider and counting challenges" /></a></p>
 </div>
 
 ## Why Kestrel?
@@ -35,7 +20,7 @@ Kestrel’s Aperture K mark appears in the widget beside the localized “Securi
 
 **Backend required**
 
-To run a protected flow, obtain and configure the separately licensed, self-hosted Kestrel backend. The Spring Boot integration below embeds a Starter in the business application.
+A protected flow requires the separately licensed, self-hosted Kestrel backend. The 2.0.1 platform pairs with Spring Boot 4.2 on JDK 21 or 25 for pilot use and Spring Boot 2.7 on JDK 8 for isolated compatibility testing. The Spring Boot example embeds the Starter in the business application.
 
 ## Screenshots
 
@@ -139,18 +124,39 @@ users get the same interactions with animations collapsed. See
 
 ## Install
 
-Check the npm registry for the exact version before installing. The Vue package is for Vue 3.2+; the Web package serves HTML, React, Next.js, Angular, and Svelte.
+In your frontend project, install the package for your framework. Both npm packages use the same verification component and server protocol.
+
+### Vue 3.2+
 
 ```bash
-npm view @hzaeonai/kestrel-vue3@2.0.1 version --registry=https://registry.npmjs.org
-npm view @hzaeonai/kestrel-web@2.0.1 version --registry=https://registry.npmjs.org
+npm install @hzaeonai/kestrel-vue3@2.0.1
 ```
 
-When the registry returns the version, install your package with `npm install @hzaeonai/kestrel-vue3@2.0.1` or `npm install @hzaeonai/kestrel-web@2.0.1`. For offline use or prerelease testing, install the matching `hzaeonai-kestrel-{vue3,web}-2.0.1.tgz` from the delivery bundle. See the [Web SDK guide](frontend/adapters/README.md) for framework imports.
+Import `KestrelCaptcha` from `@hzaeonai/kestrel-vue3` and load `@hzaeonai/kestrel-vue3/style.css`. For script tags, load Vue 3.2+ first, then `dist/kestrel-vue3.umd.cjs` and `dist/style.css`. The UMD component is available at `KestrelVue3.KestrelCaptcha`. See the [Vue quickstart](examples/vue-quickstart/).
 
-For ESM, import the component from `@hzaeonai/kestrel-vue3` and the stylesheet from `@hzaeonai/kestrel-vue3/style.css`. For script tags, load Vue 3.2+ first, then `dist/kestrel-vue3.umd.cjs` and `dist/style.css`. The UMD component is available at `KestrelVue3.KestrelCaptcha`.
+### HTML, React, Next.js, Angular, and Svelte
+
+```bash
+npm install @hzaeonai/kestrel-web@2.0.1
+```
+
+Load `@hzaeonai/kestrel-web/style.css` once. Choose the adapter below and pass the resulting ticket to the existing business endpoint.
+
+| Frontend | Example |
+| --- | --- |
+| HTML / JavaScript | [Web Component quickstart](examples/web-quickstart/) |
+| React 19 | [React adapter](frontend/adapters/README.md#react-19-and-nextjs) |
+| Next.js | [Client component quickstart](examples/next-quickstart/) |
+| Angular 21 | [Angular adapter](frontend/adapters/README.md#angular-21) |
+| Svelte 5 | [Svelte adapter](frontend/adapters/README.md#svelte-5) |
+
+For offline installation, use the corresponding 2.0.1 TGZ from the delivery bundle. See the [framework example guide](examples/README.md) for the commands and expected result.
 
 ## Protect a sign-in
+
+### Vue 3 walkthrough
+
+For Web SDK sign-in integration, follow the adapter instructions in [Install](#install) and send the emitted ticket with your existing login request.
 
 1. Expose the Starter’s verification routes at `/kestrel` and configure the `login` scene. Serve them on the same origin as the Vue app or proxy requests there.
 2. Protect your `POST /api/login` handler with `@KestrelProtected("login")`. Let the handler authenticate the credentials, establish the session and return a 2xx status on success. This example assumes the backend establishes a cookie-backed session. If your API returns a token, handle it in the success branch using your existing session logic.
@@ -324,6 +330,8 @@ the SDK and re-checked by the server; see
 [docs/PROTOCOL.md](docs/PROTOCOL.md#telemetry-trackv1).
 
 ## Component API
+
+The API below is for the Vue 3 component. For React, Next.js, Angular, Svelte, or the Web Component, see the [Web SDK guide](frontend/adapters/README.md).
 
 ### Props
 
@@ -520,13 +528,13 @@ The full dictionaries and helpers (`normalizeLocale`, `getCopy`,
 
 ## Runtime cost
 
-The 2.0.1 production build emits about **21.85 kB of gzip-compressed ESM** plus **4.74 kB of CSS** (Vite build output). The figures exclude Vue, your app and the challenge images returned by the server.
+The Vue SDK 2.0.1 production build emits about **21.85 kB of gzip-compressed ESM** plus **4.74 kB of CSS** (Vite build output). The figures exclude Vue, your app and the challenge images returned by the server.
 
 The direct `ALLOW` path completes with one verification request. The challenge path adds one verify request after the user responds. Both paths then use the same business request, with in-process ticket validation in the Spring Boot setup shown above.
 
 ## Browser support and SSR
 
-The package targets modern evergreen browsers with native ES2020, Pointer
+The Vue SDK targets modern evergreen browsers with native ES2020, Pointer
 Events, `AbortController` and `fetch`: current Chrome, Edge, Firefox and Safari
 on desktop and mobile. Internet Explorer 11 is not supported. The SDK uses
 Pointer Events for drag and touch, so older embedded webviews without them are
@@ -546,6 +554,8 @@ boundary (`<ClientOnly>` in Nuxt) or register it from a client-only plugin. See
 [docs/INTEGRATION.md](docs/INTEGRATION.md#nuxt-and-ssr) for both patterns. A UMD
 build is available for pages that use a global `Vue` 3.2+ build instead of a
 bundler.
+
+For Next.js, mount the Web SDK React adapter inside a [Client Component](examples/next-quickstart/).
 
 ## Development and testing
 
@@ -589,7 +599,7 @@ kestrel-sdk/
 | [docs/FAQ.md](docs/FAQ.md)                       | CORS, mixed content, loading failures, 403/429, locale, Vue/SSR, telemetry off, image URLs, timeouts and ticket reuse |
 | [docs/ROADMAP.md](docs/ROADMAP.md)               | Non-binding ideas for future releases                                                                                 |
 | [docs/README.md](docs/README.md)                 | Documentation index                                                                                                   |
-| [examples/README.md](examples/README.md)         | Running the Vite + Vue example                                                                                        |
+| [examples/README.md](examples/README.md)         | Vue, HTML, React, Next.js, Angular, and Svelte examples                                                                                        |
 | [CHANGELOG.md](CHANGELOG.md)                     | Release history                                                                                                       |
 | [CONTRIBUTING.md](CONTRIBUTING.md)               | Development workflow and review checklist                                                                             |
 | [SECURITY.md](SECURITY.md)                       | How to report a vulnerability privately                                                                               |
@@ -605,4 +615,4 @@ Issues and pull requests are welcome. See [Contributing](CONTRIBUTING.md) and th
 
 ## License
 
-The Vue 3 SDK is released under the [Apache License 2.0](LICENSE). The self-hosted Kestrel backend, risk policy, challenge generation and ticket storage are part of a separately licensed commercial product. The Kestrel and Kestrel 锐识 names and the Aperture K logo are trademarks. See [NOTICE](NOTICE) for attribution and permitted use.
+The Vue 3 and Web SDKs are released under the [Apache License 2.0](LICENSE). The self-hosted Kestrel backend, risk policy, challenge generation and ticket storage are part of a separately licensed commercial product. The Kestrel and Kestrel 锐识 names and the Aperture K logo are trademarks. See [NOTICE](NOTICE) for attribution and permitted use.
