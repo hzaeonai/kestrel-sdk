@@ -2,7 +2,7 @@
 
 [English](../API.md) | **简体中文**
 
-本参考覆盖 `@hzaeonai/kestrel-vue3` v2.0.0 的全部公开接口：组件、属性、事件、暴露的方法、状态、协议类型、纯函数与无障碍行为。线上的 HTTP 端点、JSON 结构与错误状态见 [PROTOCOL.md](PROTOCOL.md)。接入示例见 [INTEGRATION.md](INTEGRATION.md) 与 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
+本参考覆盖 `@hzaeonai/kestrel-vue3` v2.0.1 的全部公开接口：组件、属性、事件、暴露的方法、状态、协议类型、纯函数与无障碍行为。线上的 HTTP 端点、JSON 结构与错误状态见 [PROTOCOL.md](PROTOCOL.md)。接入示例见 [INTEGRATION.md](INTEGRATION.md) 与 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 导入与导出
 
@@ -18,13 +18,13 @@ import KestrelCaptcha, {
 import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
-包信息：`name: "@hzaeonai/kestrel-vue3"`、`version: "2.0.0"`、许可证 `Apache-2.0`、`"type": "module"`。`exports` 映射包含 `.`、`./style.css` 与 `./package.json`。`peerDependencies` 只有 `vue: "^3.2.0"`；没有运行时依赖。为不读取 `exports` 的工具，包还提供了 `main`（`./dist/kestrel-vue3.umd.cjs`）、`module`（`./dist/kestrel-vue3.js`）与 `types`（`./dist/index.d.ts`）。
+包信息：`name: "@hzaeonai/kestrel-vue3"`、`version: "2.0.1"`、许可证 `Apache-2.0`、`"type": "module"`。`exports` 映射包含 `.`、`./style.css` 与 `./package.json`。`peerDependencies` 只有 `vue: "^3.2.0"`；没有运行时依赖。为不读取 `exports` 的工具，包还提供了 `main`（`./dist/kestrel-vue3.umd.cjs`）、`module`（`./dist/kestrel-vue3.js`）与 `types`（`./dist/index.d.ts`）。
 
 ### 导出的常量
 
 | 常量 | 值 / 内容 |
 |---|---|
-| `SDK_VERSION` | `"2.0.0"` |
+| `SDK_VERSION` | `"2.0.1"` |
 | `API_VERSION` | `"1.0"` |
 | `DEFAULT_LOCALE` | `"zh-CN"` |
 | `REQUEST_TIMEOUT_MS` | `15000` |
@@ -457,7 +457,7 @@ function requestVerify(apiBase: string, request: VerifyRequest, options?: PostJs
 
 `ChallengeRequestOptions` 包含必填的 `scene`，以及可选的 `locale`、`siteKey`、`theme`、`preferredType`、`preferredRecipe` 与 `telemetryLevel`。`PostJsonOptions` 为 `{ headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number }`。`postJson`、`requestChallenge` 与 `requestVerify` 用 `normalizePostJsonTimeoutMs(value)` 校验 `timeoutMs`：闭区间 `1000..120000` 内的有限数值原样使用，省略或非法值（例如 0、负数、NaN、Infinity、字符串或越界值）回退到 `REQUEST_TIMEOUT_MS`（`15000`）。`normalizeRequestTimeoutMs(value)` 是组件的属性规范化函数：同样保留该区间，其他输入返回 `DEFAULT_REQUEST_TIMEOUT_MS`（`30000`）。两个规范化函数彼此独立，组件与直接辅助函数各有自己的回退值。
 
-`buildChallengeRequest` 会规范化语言，并把结果同时用于 `request.locale` 与 `request.client.language`。它用 `collectSignals(options.telemetryLevel ?? 'full')` 采集信号，总是添加 `sdkVersion: "2.0.0"`，且仅在传入值为真时加入可选字段。`telemetryLevel: 'off'` 时，`client.signals` 为 `{}`，不访问任何环境 API，`client.timezone` 是固定占位 `"UTC"`，且不带 `automationHints` 或 `privacyMode`。例如：
+`buildChallengeRequest` 会规范化语言，并把结果同时用于 `request.locale` 与 `request.client.language`。它用 `collectSignals(options.telemetryLevel ?? 'full')` 采集信号，总是添加 `sdkVersion: "2.0.1"`，且仅在传入值为真时加入可选字段。`telemetryLevel: 'off'` 时，`client.signals` 为 `{}`，不访问任何环境 API，`client.timezone` 是固定占位 `"UTC"`，且不带 `automationHints` 或 `privacyMode`。例如：
 
 ```ts
 const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: 'portal' });
@@ -467,7 +467,7 @@ const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: '
 //   locale: 'en-US',
 //   siteKey: 'portal',
 //   client: {
-//     sdkVersion: '2.0.0',
+//     sdkVersion: '2.0.1',
 //     timezone: 'Asia/Shanghai',
 //     language: 'en-US',
 //     signals: { /* 完整信号集，以及规范化后的请求语言 */ }

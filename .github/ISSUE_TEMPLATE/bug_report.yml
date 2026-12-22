@@ -14,8 +14,8 @@ body:
     id: sdk-version
     attributes:
       label: SDK version
-      description: The `@kestrel/vue3` version, for example 1.0.0.
-      placeholder: 1.0.0
+      description: The `@hzaeonai/kestrel-vue3` version, for example 2.0.0.
+      placeholder: 2.0.0
     validations:
       required: true
   - type: input
@@ -36,7 +36,7 @@ body:
     id: server-version
     attributes:
       label: Kestrel server version (if known)
-      placeholder: 1.0.0
+      placeholder: 2.0.0
   - type: textarea
     id: what-happened
     attributes:

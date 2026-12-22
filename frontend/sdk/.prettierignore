@@ -1,0 +1,8 @@
+dist
+coverage
+node_modules
+scripts/check-dist.mjs
+package-lock.json
+README.md
+LICENSE
+*.tgz

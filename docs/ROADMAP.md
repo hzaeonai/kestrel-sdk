@@ -4,7 +4,7 @@
 
 > This is a list of ideas under consideration, **not a commitment or a schedule**.
 > Items may change, slip or never happen. Nothing here is a promised feature.
-> Version 1.0.0 is the current release; see [CHANGELOG.md](../CHANGELOG.md).
+> See the [changelog](../CHANGELOG.md) and [installation guide](../README.md#install) for versions and distribution.
 
 The SDK is deliberately small: a Vue 3 browser component for the Kestrel `/v1`
 protocol. The Kestrel server — challenge generation, answer verification, risk
@@ -59,8 +59,7 @@ reproduction usually move faster than feature requests.
 
 ## Not planned by the maintainers
 
-- React, Vue 2, Angular or Svelte wrappers. The `/v1` protocol is documented so
-  others can build clients, but this repository ships only the Vue 3 component.
+- Vue 2 wrapper. The Web SDK candidate already includes adapters for HTML, React, Next.js, Angular and Svelte.
 - An offline solver, answer oracle, captcha bypass or any feature that removes
   the server from verification.
 - Server-side functionality (challenge generation, risk decisions, ticket

@@ -91,13 +91,13 @@
 
 ## 安装
 
-在 Vue 3.2+ 业务前端中从 [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3) 安装 SDK。
+在 Vue 3.2+ 项目可从 npm 安装 Vue SDK。固定版本前，先确认 registry 已提供该版本。
 
 ```bash
-npm install @hzaeonai/kestrel-vue3@2.0.0
+npm install @hzaeonai/kestrel-vue3
 ```
 
-以下示例对应上述 npm 发行版。无法访问公共 npm 源时，可安装交付包内对应版本的 tgz。使用 Node.js 20+ 从源码打包时，在仓库根目录运行 `npm ci` 和 `npm pack`。包名和版本以所用源码的 `package.json` 为准，安装时使用 `npm pack` 输出的文件名。
+离线或验证 2.0.1 候选时，可在交付目录运行 `npm install ./sdk/hzaeonai-kestrel-vue3-2.0.1.tgz`。从公开源码构建时，使用 Node.js 24，在 `frontend/sdk` 运行 `npm ci` 和 `npm pack`。HTML、React、Next.js、Angular、Svelte 使用 [Web SDK](https://github.com/hzaeonai/kestrel-sdk/tree/main/frontend/adapters)。
 
 ESM 项目从 `@hzaeonai/kestrel-vue3` 导入组件，从 `@hzaeonai/kestrel-vue3/style.css` 引入样式。使用 script 标签时，先加载 Vue 3.2+，再加载 `dist/kestrel-vue3.umd.cjs` 和 `dist/style.css`，组件入口为 `KestrelVue3.KestrelCaptcha`。
 
@@ -110,7 +110,11 @@ ESM 项目从 `@hzaeonai/kestrel-vue3` 导入组件，从 `@hzaeonai/kestrel-vue
 ```vue
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { KestrelCaptcha, type KestrelCaptchaExpose, type VerifiedEvent } from '@hzaeonai/kestrel-vue3';
+import {
+  KestrelCaptcha,
+  type KestrelCaptchaExpose,
+  type VerifiedEvent,
+} from '@hzaeonai/kestrel-vue3';
 import '@hzaeonai/kestrel-vue3/style.css';
 
 const captcha = ref<KestrelCaptchaExpose | null>(null);
@@ -219,7 +223,7 @@ Kestrel 为登录等敏感操作增加一道服务端强制校验。在示例接
 - **可控的数据采集。** 环境信号与交互采样发往配置的验证服务。SDK 可缩减或关闭遥测，读取范围不含凭据、表单字段和存储的用户数据。
 - **部署方责任。** 前端和受保护接口使用 HTTPS，业务层继续执行授权、限流、CSRF 防护与会话策略。跨源接入时限制允许的来源，并按实际拓扑配置 CSP 的 `connect-src` 和 `img-src`。
 
-仓库中的[协议测试](tests/protocol-client.test.ts)、[组件安全与隐私测试](tests/components/security-telemetry.test.ts)及 [Chrome 浏览器套件](scripts/browser-smoke.mjs)覆盖响应校验、题图白名单与关闭遥测。后端策略、票据存储及生产部署需要独立验证。安全问题见[私下报告渠道](SECURITY.md)，部署配置见[接入指南](docs/zh-CN/INTEGRATION.md)。
+仓库中的[协议测试](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/sdk/tests/protocol-client.test.ts)、[组件安全与隐私测试](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/sdk/tests/components/security-telemetry.test.ts)及 [Chrome 浏览器套件](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/sdk/scripts/browser-smoke.mjs)覆盖响应校验、题图白名单与关闭遥测。后端策略、票据存储及生产部署需要独立验证。安全问题见[私下报告渠道](SECURITY.md)，部署配置见[接入指南](docs/zh-CN/INTEGRATION.md)。
 
 ## 遥测与隐私
 
@@ -377,7 +381,7 @@ function onFailed(event: FailedEvent) {
 
 ## 运行开销
 
-2.0.0 的 Vite 生产构建输出约 **21.85 kB 的 gzip 压缩 ESM** 和 **4.74 kB 的 CSS**。该体积不含 Vue、业务代码与服务端返回的题图。
+2.0.1 的 Vite 生产构建输出约 **21.85 kB 的 gzip 压缩 ESM** 和 **4.74 kB 的 CSS**。该体积不含 Vue、业务代码与服务端返回的题图。
 
 直接放行路径只需一次验证请求。出题时，用户作答后增加一次校验请求。两条路径最后都提交同一个业务请求，示例中的 Spring Boot 宿主在进程内完成票据校验。
 
@@ -389,53 +393,33 @@ function onFailed(event: FailedEvent) {
 
 ## 开发与测试
 
-在仓库根目录运行 SDK 检查。
+使用 Node.js 24 构建两个 SDK 包。在公开仓根目录执行：
 
 ```bash
+cd frontend/sdk
 npm ci
 npm run lint
 npm run format:check
 npm run test:coverage
-npm run build
 npm run test:browser -- --require-chrome
+npm pack
+cd ../adapters
+npm ci
 npm pack
 ```
 
-单元与组件套件有 **15 个文件、175 项测试**。浏览器套件包含 **11 个 Chrome 场景、375 条断言**，覆盖键盘操作、弹窗焦点、响应式布局、隐私配置和响应校验。三种浅色状态另运行 axe-core WCAG 2 A/AA 检查。浏览器结果的适用范围是 Chrome。完整 CI 矩阵、覆盖率门槛与贡献流程见 [CI](.github/workflows/ci.yml)和[贡献指南](CONTRIBUTING.md)。
+`npm pack` 会检查类型并构建对应的包。[示例](examples/README.zh-CN.md)覆盖 Vue 3、HTML、React、Next.js、Angular 和 Svelte。两包共用验证协议和组件。
 
 ## 仓库结构
 
 ```text
-kestrel-sdk/                公开 SDK 仓库 · Apache-2.0
-├─ .github/                 CI、issue 表单与拉取请求模板
-├─ docs/                    英文开发者文档
-│  ├─ zh-CN/                中文文档，与英文一一对应
-│  ├─ screenshots/          组件截图（en、zh-CN）
-│  └─ diagrams/             生成的后端契约图（en、zh-CN）
-├─ examples/                快速上手示例与双语说明
-│  ├─ vue-quickstart/       Vite + Vue 3 登录示例
-│  ├─ README.md             示例运行说明
-│  └─ README.zh-CN.md       中文示例说明
-├─ scripts/                 构建产物检查
-├─ src/                     Vue 组件、协议客户端、国际化、遥测与样式
-├─ tests/                   Vitest 单元测试
-├─ package.json             包信息、脚本与导出
-├─ package-lock.json        锁定的开发依赖
-├─ vite.config.ts           ESM + UMD 库构建与 Vitest 配置
-├─ tsconfig.json            严格 TypeScript 配置
-├─ tsconfig.build.json      仅构建用 TypeScript 配置
-├─ CHANGELOG.md             版本记录
-├─ CODE_OF_CONDUCT.md       社区行为准则
-├─ CONTRIBUTING.md          贡献流程
-├─ LICENSE                  Apache License 2.0
-├─ NOTICE                   商标与内置素材说明
-├─ README.md                英文 README
-├─ README.zh-CN.md          本文件
-├─ SECURITY.md              私下报告安全问题
-└─ SUPPORT.md               支持渠道
+kestrel-sdk/
+├─ frontend/sdk/           Vue 3 SDK
+├─ frontend/adapters/      Web Component、React、Angular、Svelte
+├─ examples/               Vue、Web 和 Next.js 示例
+├─ docs/                   协议与集成指南
+└─ .github/workflows/      检查与发布
 ```
-
-SDK 仅用于浏览器端并采用 Apache-2.0；Kestrel 服务端、运营后台、风险引擎与商业文档属于独立产品，不在本仓库内。
 
 ## 文档
 

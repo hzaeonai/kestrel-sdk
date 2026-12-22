@@ -2,7 +2,7 @@
 
 [English](../PROTOCOL.md) | **简体中文**
 
-本文说明 `@hzaeonai/kestrel-vue3` v2.0.0 使用的 HTTP 协议。Kestrel 服务端是单独授权的产品；这份规范让 SDK 使用者、接入方与审计人员无需服务端源码也能理解线上契约。SDK 是采用 [Apache-2.0](../../LICENSE) 许可证的浏览器端客户端，不包含题目生成、答案求解或票据消费。
+本文说明 `@hzaeonai/kestrel-vue3` v2.0.1 使用的 HTTP 协议。Kestrel 服务端是单独授权的产品；这份规范让 SDK 使用者、接入方与审计人员无需服务端源码也能理解线上契约。SDK 是采用 [Apache-2.0](../../LICENSE) 许可证的浏览器端客户端，不包含题目生成、答案求解或票据消费。
 
 协议通过 HTTP 传输 JSON。请求与响应都是 UTF-8 JSON，字段采用小驼峰命名。图片是服务端生成的 data URL。所有 id、票据与答案都是不透明字符串或受限数值，客户端必须把它们当作数据处理。
 
@@ -42,7 +42,7 @@ Kestrel 服务端会为出题、校验与错误响应标记 `Cache-Control: no-s
   "theme": "ridge-dawn",
   "locale": "zh-CN",
   "client": {
-    "sdkVersion": "2.0.0",
+    "sdkVersion": "2.0.1",
     "timezone": "Asia/Shanghai",
     "language": "zh-CN",
     "signals": {
@@ -560,7 +560,7 @@ curl -sS -X POST "$BASE/v1/challenge" \
     "scene": "login",
     "locale": "zh-CN",
     "client": {
-      "sdkVersion": "2.0.0",
+      "sdkVersion": "2.0.1",
       "timezone": "Asia/Shanghai",
       "language": "zh-CN",
       "signals": {
@@ -619,7 +619,7 @@ const challenge = await fetch(`${base}/v1/challenge`, {
     scene: 'login',
     locale: 'zh-CN',
     client: {
-      sdkVersion: '2.0.0',
+      sdkVersion: '2.0.1',
       timezone: 'Asia/Shanghai',
       language: 'zh-CN',
       signals: { webdriver: false, language: 'zh-CN', timezone: 'Asia/Shanghai' },
@@ -661,11 +661,11 @@ if (challenge.decision === 'ALLOW') {
 
 ## 5. 版本与兼容性
 
-- **协议 1.0。** 请求发送 `"apiVersion": "1.0"`；响应带 `apiVersion`，题目响应还带 `protocolVersion`，两者均为 `"1.0"`。服务端接受 `"1"` 或 `"1.0"`，其他非空值返回 `400 KESTREL_BAD_REQUEST`。SDK 2.0.0 实现该协议。
+- **协议 1.0。** 请求发送 `"apiVersion": "1.0"`；响应带 `apiVersion`，题目响应还带 `protocolVersion`，两者均为 `"1.0"`。服务端接受 `"1"` 或 `"1.0"`，其他非空值返回 `400 KESTREL_BAD_REQUEST`。SDK 2.0.1 实现该协议。
 - **增量变化。** 在 1.x 系列内，服务端可以新增可选响应字段。SDK 忽略未知字段，并丢弃 `params` 中未知的额外条目。客户端不应依赖本文未记载的字段。
 - **未知题型会被拒绝。** 响应包含不支持的 `type` 或 `interaction`，或 SDK 不认识的类型/交互配对时，会变成 `KESTREL_BAD_RESPONSE`。新增题型需要同步发布 SDK；客户端不会猜测如何渲染或作答。
 - **按错误码分支。** 把 `code`（以及 HTTP 状态）当作稳定契约。`message` 只是诊断信息，可能使用不同语言或被改写。新的错误码会回退到 SDK 的本地化通用提示。
-- **SDK 兼容性。** 新增属性、事件、导出项与 CSS 令牌不属于破坏性变更。公开属性、事件、类型与 DOM 钩子的破坏性变更遵循语义化版本。协议主版本与包主版本彼此独立；导出的 `SDK_VERSION` 为 `2.0.0`，`API_VERSION` 为 `1.0`。
+- **SDK 兼容性。** 新增属性、事件、导出项与 CSS 令牌不属于破坏性变更。公开属性、事件、类型与 DOM 钩子的破坏性变更遵循语义化版本。协议主版本与包主版本彼此独立；导出的 `SDK_VERSION` 为 `2.0.1`，`API_VERSION` 为 `1.0`。
 - **客户端/服务端升级。** 在 `/v1` 内保持服务端与 SDK 兼容。新增题型时先升级服务端（只有在配置启用时才会下发新题型），再升级 SDK，最后启用使用新题型的配方。
 
 ## 6. 服务端强制与 SDK 强制

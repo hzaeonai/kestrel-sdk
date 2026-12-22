@@ -16,7 +16,7 @@ Please **do not open a public issue** for a vulnerability.
 Use GitHub's private vulnerability reporting for this repository
 (**Security → Advisories → Report a vulnerability**). Include:
 
-- the affected SDK version (`@hzaeonai/kestrel-vue3` 2.0.0, or the version you tested);
+- the affected SDK version (`@hzaeonai/kestrel-vue3` 2.0.1, or the version you tested);
 - the impact and the conditions needed to trigger the issue;
 - a minimal reproduction or proof of concept;
 - relevant browser/OS details and any sanitized logs.

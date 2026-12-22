@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve the Kestrel Vue 3 SDK. This repository is the
+Thanks for helping improve the Kestrel SDKs. This repository is the
 open-source browser client only; the Kestrel server is a separately licensed
 product and its source is not here. Contributions to the SDK, its types, tests,
 styles, examples and documentation are welcome.
@@ -21,11 +21,15 @@ styles, examples and documentation are welcome.
 
 ## Development setup
 
-Requirements: Node 20 or newer and npm. There are no runtime dependencies besides the `vue` peer. The release build was verified on Node 24.16.0. On Node 26, set `NODE_OPTIONS=--no-webstorage` for Vitest so its component tests use jsdom Web Storage.
+Build both packages with Node.js 24 and npm. The Vue SDK uses the host Vue peer. The Web SDK bundles the shared verification UI and uses optional peers for the framework adapters.
 
 ```bash
+cd frontend/sdk
 npm ci
 npm run lint && npm run format:check && npm test && npm run test:coverage && npm run typecheck && npm run build && npm run test:browser -- --require-chrome
+npm pack
+cd ../adapters
+npm ci
 npm pack
 ```
 
@@ -36,7 +40,7 @@ npm pack
   (`KESTREL_E2E_CHROME` or `CHROME_PATH` overrides discovery) and runs 11
   Playwright scenarios plus three axe-core WCAG 2 A/AA audits. Without a
   browser it prints a clear SKIP; pass `--require-chrome` (as CI does) to make
-  that a failure. See `package.json` for the exact commands.
+  that a failure. See `frontend/sdk/package.json` for the exact commands.
 - `npm pack` runs `prepack` to rebuild the SDK and prints the tarball filename.
   The package name and version come from the checkout’s `package.json`.
 
@@ -48,14 +52,14 @@ assertions with three axe audits (0 violations on the recorded Windows Chrome
 
 ## Project conventions
 
-- **Public API.** Preserve backward compatibility inside the 1.x line. Props,
+- **Public API.** Preserve backward compatibility within a major version. Props,
   events, exposed methods, exported types/helpers and the documented DOM
   selectors are public API. Breaking changes need a major release and a clear
   migration note.
 - **Protocol.** Keep `apiVersion: "1.0"` compatibility. Unknown challenge types
   or interactions must be rejected with `KESTREL_BAD_RESPONSE` instead of being
-  guessed. Response validation belongs in `src/protocol.ts` and needs tests.
-- **No runtime dependencies.** `vue` stays the only peer dependency. Do not add
+  guessed. Response validation belongs in `frontend/sdk/src/protocol.ts` and needs tests.
+- **Dependencies.** Vue is the only peer of the native Vue SDK. Do not add
   runtime packages, remote fonts, analytics, CDN assets or third-party network
   calls.
 - **Privacy.** Do not read form values, page text, storage contents or

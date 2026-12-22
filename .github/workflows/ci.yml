@@ -21,12 +21,16 @@ jobs:
       fail-fast: false
       matrix:
         node-version: [20.x, 22.x, 24.x]
+    defaults:
+      run:
+        working-directory: frontend/sdk
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
+          cache-dependency-path: frontend/sdk/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
@@ -36,3 +40,20 @@ jobs:
       - run: npm run build
       - run: npm run test:browser -- --require-chrome
       - run: npm pack
+
+  web:
+    name: Web SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/sdk/package-lock.json
+            frontend/adapters/package-lock.json
+      - run: npm ci --prefix frontend/sdk
+      - run: npm ci --prefix frontend/adapters
+      - run: npm pack
+        working-directory: frontend/adapters

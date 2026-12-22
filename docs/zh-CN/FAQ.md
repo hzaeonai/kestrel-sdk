@@ -2,7 +2,7 @@
 
 [English](../FAQ.md) | **简体中文**
 
-这里是 `@hzaeonai/kestrel-vue3` v2.0.0 的故障排查与接入问答。SDK 只是浏览器端组件；Kestrel 服务端是单独授权的产品。完整的接入步骤见 [INTEGRATION.md](INTEGRATION.md)，线上契约见 [PROTOCOL.md](PROTOCOL.md)，登录策略见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
+这里是 `@hzaeonai/kestrel-vue3` v2.0.1 的故障排查与接入问答。SDK 只是浏览器端组件；Kestrel 服务端是单独授权的产品。完整的接入步骤见 [INTEGRATION.md](INTEGRATION.md)，线上契约见 [PROTOCOL.md](PROTOCOL.md)，登录策略见 [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md)。
 
 ## 安装与加载
 
@@ -18,9 +18,9 @@ CSS 与组件分开导出，不会在运行时自动注入。如果使用了 CSS
 
 ### `npm install @hzaeonai/kestrel-vue3` 找不到包
 
-运行 `npm install @hzaeonai/kestrel-vue3@2.0.0`。如果 npm 返回 `404`，检查默认 registry 和 `@hzaeonai` 作用域的 registry 是否能访问 [该 npm 包](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3)。无法访问公共源时，可安装对应版本的交付 tgz。
+运行 `npm install ./hzaeonai-kestrel-vue3-2.0.1.tgz`。如果 npm 返回 `404`，检查默认 registry 和 `@hzaeonai` 作用域的 registry 是否能访问 [该 npm 包](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3)。无法访问公共源时，可安装对应版本的交付 tgz。
 
-[examples/vue-quickstart](../../examples/vue-quickstart) 中的 `file:../..` 依赖指向仓库根目录，示例使用该版本源码定义的 SDK 包名。请先在根目录构建 SDK（`npm run build`），再安装示例自己的依赖。示例只是参考应用，不包含服务端。
+[examples/vue-quickstart](../../examples/vue-quickstart) 中的 `file:../../frontend/sdk` 依赖指向 `frontend/sdk`，示例使用该版本源码定义的 SDK 包名。请先在 `frontend/sdk` 构建 SDK（`npm run build`），再安装示例自己的依赖。示例只是参考应用，不包含服务端。
 
 ### 题目一直加载不出来，或者直接报错
 
@@ -41,7 +41,7 @@ console.log(state?.status, state?.error);
 
 ### SDK 支持 Vue 2、React 或其他框架吗？
 
-不支持。组件面向 Vue 3（`vue: "^3.2.0"`），不提供 React、Vue 2、Svelte 或 Angular 封装。`/v1` HTTP 协议与框架无关，你可以按照 [PROTOCOL.md](PROTOCOL.md) 自行实现其他客户端，但本项目不提供。Vue 2.7 不受支持。
+Vue 3.2 及以上版本使用原生 Vue SDK。2.0.1 Web SDK 候选包含自定义元素及 React、Next.js、Angular、Svelte 适配。通过候选包 Web TGZ 安装或从源码构建。Vue 2 不在支持矩阵内。
 
 ### 必须有自己的后端吗？
 

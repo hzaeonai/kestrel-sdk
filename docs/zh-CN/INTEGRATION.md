@@ -13,13 +13,13 @@ SDK 只运行在浏览器端。你需要一个正在运行的 Kestrel 服务端�
 - 自己后端上的业务接口（例如 `POST /api/login`）。它必须在校验凭据之前，通过 Kestrel 服务端的票据校验集成消费票据。
 - 从源码构建 SDK 需要 Node 20 或更高版本。
 
-在业务前端项目目录中从 [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3) 安装 SDK。
+在业务前端项目目录中安装 Vue SDK TGZ。
 
 ```bash
-npm install @hzaeonai/kestrel-vue3@2.0.0
+npm install ./hzaeonai-kestrel-vue3-2.0.1.tgz
 ```
 
-无法访问公共 npm 源时，可安装交付包中对应版本的 tgz。从源码打包时，在 SDK 目录运行 `npm ci` 和 `npm pack`，再到业务项目中安装命令输出的 tgz。包名和版本以所用源码的 `package.json` 为准。以下示例对应上述 npm 发行版。
+可安装交付包中对应版本的 TGZ。从源码打包时，在 `frontend/sdk` 运行 `npm ci` 和 `npm pack`，再到业务项目中安装命令输出的 TGZ。
 
 ## 注册组件（原生 Vue 3）
 

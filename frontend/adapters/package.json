@@ -1,0 +1,72 @@
+{
+  "name": "@hzaeonai/kestrel-web",
+  "version": "2.0.1",
+  "description": "Kestrel verification for HTML, React, Next.js, Angular and Svelte",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hzaeonai/kestrel-sdk.git",
+    "directory": "frontend/adapters"
+  },
+  "homepage": "https://github.com/hzaeonai/kestrel-sdk/tree/main/frontend/adapters",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "type": "module",
+  "files": ["dist", "README.md", "LICENSE", "NOTICE"],
+  "types": "./dist/types/adapters/src/element.d.ts",
+  "sideEffects": ["**/*.css", "./dist/angular/angular.js"],
+  "exports": {
+    ".": {
+      "types": "./dist/types/adapters/src/element.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./element": {
+      "types": "./dist/types/adapters/src/element.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./react": {
+      "types": "./dist/types/adapters/src/react.d.ts",
+      "import": "./dist/react.js"
+    },
+    "./angular": {
+      "types": "./dist/angular/angular.d.ts",
+      "import": "./dist/angular/angular.js"
+    },
+    "./svelte": {
+      "types": "./dist/svelte/KestrelCaptcha.svelte.d.ts",
+      "svelte": "./dist/svelte/KestrelCaptcha.svelte",
+      "default": "./dist/svelte/KestrelCaptcha.svelte"
+    },
+    "./style.css": "./dist/style.css",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "@angular/core": "^21.0.0",
+    "react": "^19.0.0",
+    "svelte": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": { "optional": true },
+    "react": { "optional": true },
+    "svelte": { "optional": true }
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.json && node ../sdk/scripts/prepare-types.mjs dist/types && ngc -p tsconfig.angular.json && svelte-package --input src/svelte --output dist/svelte && node scripts/check-dist.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@angular/compiler": "21.2.28",
+    "@angular/compiler-cli": "21.2.28",
+    "@angular/core": "21.2.28",
+    "@sveltejs/package": "^2.5.0",
+    "@types/react": "^19.0.0",
+    "@vitejs/plugin-vue": "5.2.4",
+    "react": "19.3.1",
+    "svelte": "5.63.0",
+    "typescript": "~5.9.3",
+    "vite": "6.4.6",
+    "vue": "3.5.48"
+  }
+}

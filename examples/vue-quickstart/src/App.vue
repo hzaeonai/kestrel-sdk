@@ -4,7 +4,7 @@ import {
   KestrelCaptcha,
   type KestrelCaptchaExpose,
   type VerifiedEvent,
-} from '@kestrel/vue3';
+} from '@hzaeonai/kestrel-vue3';
 
 type Locale = 'zh-CN' | 'en-US';
 
@@ -25,7 +25,6 @@ const copy = {
     failed: '登录失败，请重新完成安全验证后再试。',
     success: '登录成功。',
     switchLanguage: 'English',
-    noServer: '示例不包含后端：请将 /kestrel 与 /api/login 指向你的服务。',
   },
   'en-US': {
     brand: 'Kestrel quickstart',
@@ -43,7 +42,6 @@ const copy = {
     failed: 'Sign-in failed. Complete the security check again and retry.',
     success: 'Signed in successfully.',
     switchLanguage: '中文',
-    noServer: 'This example has no backend: point /kestrel and /api/login at your server.',
   },
 } as const;
 
@@ -105,7 +103,7 @@ async function signIn() {
   message.value = '';
 
   try {
-    const response = await fetch('/api/login', {
+    const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -220,7 +218,6 @@ async function signIn() {
           {{ busy ? text.signingIn : text.signIn }}
         </button>
 
-        <p class="note">{{ text.noServer }}</p>
       </form>
     </section>
   </main>

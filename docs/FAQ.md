@@ -2,7 +2,7 @@
 
 **English** | [简体中文](zh-CN/FAQ.md)
 
-Troubleshooting and integration questions for `@hzaeonai/kestrel-vue3` v2.0.0. The SDK is
+Troubleshooting and integration questions for `@hzaeonai/kestrel-vue3` v2.0.1. The SDK is
 the browser component only; the Kestrel server is a separately licensed product.
 See [INTEGRATION.md](INTEGRATION.md) for worked setup and [PROTOCOL.md](PROTOCOL.md)
 for the wire contract. [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md) covers inline,
@@ -25,15 +25,15 @@ component's styles. All rules are scoped under `.kestrel-captcha`.
 
 ### `npm install @hzaeonai/kestrel-vue3` cannot find the package
 
-Install with `npm install @hzaeonai/kestrel-vue3@2.0.0`. If npm returns `404`, check
+Install with `npm install ./hzaeonai-kestrel-vue3-2.0.1.tgz`. If npm returns `404`, check
 whether your configured registry or the `@hzaeonai` registry can resolve
 [this package](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3). In a registry-restricted environment,
 use the matching delivery tarball.
 
 For [examples/vue-quickstart](../examples/vue-quickstart), the
-`file:../..` dependency points at the repository root. The example uses the SDK
+`file:../../frontend/sdk` dependency points at `frontend/sdk`. The example uses the SDK
 package name defined in that checkout. Build
-the SDK first (`npm run build` at the root), then install the example's own
+the SDK first (`npm run build` in `frontend/sdk`), then install the example's own
 dependencies. The example is a reference app and does not include a server.
 
 ### The challenge never loads or shows an error
@@ -63,10 +63,7 @@ Common causes:
 
 ### Does the SDK work with Vue 2, React or another framework?
 
-No. The component is built for Vue 3 (`vue: "^3.2.0"`) and ships no React,
-Vue 2, Svelte or Angular wrapper. The `/v1` HTTP protocol is framework-agnostic;
-you can implement another client against [PROTOCOL.md](PROTOCOL.md), but this
-project does not provide one. Vue 2.7 is not supported.
+Use the native Vue SDK for Vue 3.2 or later. The 2.0.1 Web SDK candidate provides a custom element and React, Next.js, Angular and Svelte adapters. Install the Web TGZ from the candidate or build it from source. Vue 2 is outside the support matrix.
 
 ### Do I need my own backend?
 

@@ -1,0 +1,76 @@
+body {
+  margin: 0;
+  padding: clamp(16px, 5vw, 48px);
+  min-height: 100vh;
+  box-sizing: border-box;
+  color: #172033;
+  background: #f4f6fa;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+.quickstart {
+  max-width: 420px;
+  margin-inline: auto;
+}
+
+.quickstart h1 {
+  margin: 12px 0 18px;
+  font-size: clamp(1.35rem, 4vw, 1.75rem);
+  line-height: 1.2;
+}
+
+.quickstart label {
+  margin-inline-end: 8px;
+}
+
+.quickstart select,
+.quickstart button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+
+.quickstart > kestrel-captcha,
+#challenge {
+  display: block;
+  margin-block-start: 12px;
+}
+
+.quickstart nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quickstart nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #1d4ed8;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.quickstart nav a[aria-current='page'] {
+  border-color: #1d4ed8;
+  background: #eaf1ff;
+}
+
+.quickstart nav a:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.quickstart > [role='status'] {
+  color: #475569;
+  font-size: 0.875rem;
+}

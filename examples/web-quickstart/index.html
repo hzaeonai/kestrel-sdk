@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kestrel Web SDK quickstart</title>
+  </head>
+  <body>
+    <main class="quickstart">
+      <nav aria-label="Framework">
+        <a href="?framework=html" data-framework="html">HTML</a>
+        <a href="?framework=react" data-framework="react">React</a>
+        <a href="?framework=angular" data-framework="angular">Angular</a>
+        <a href="?framework=svelte" data-framework="svelte">Svelte</a>
+      </nav>
+      <h1>Kestrel Web SDK quickstart</h1>
+      <label for="locale">Challenge language</label>
+      <select id="locale">
+        <option value="en-US">English</option>
+        <option value="zh-CN">简体中文</option>
+      </select>
+      <div id="challenge"></div>
+      <p id="status" role="status">Loading verification…</p>
+      <button id="retry" type="button" hidden>Try again</button>
+    </main>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

@@ -1,8 +1,16 @@
 # Changelog
 
-All notable changes to the Kestrel Vue 3 SDK are recorded here. The project follows
+All notable changes to the Kestrel Vue and Web SDKs are recorded here. The project follows
 [Semantic Versioning](https://semver.org/) for the package API and documents the
 wire protocol separately in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+
+## 2.0.1
+
+- Align the Vue package and reported SDK versions.
+- Add the Web SDK for HTML, React, Next.js, Angular, and Svelte. Both packages share the challenge component and the `/v1` protocol.
+- Ship the notice and source repository metadata alongside the package license.
+- Build the npm tarball from a matching Git tag and attach the same tarball to the GitHub Release.
 
 ## 2.0.0
 

@@ -2,7 +2,7 @@
 
 **English** | [简体中文](zh-CN/API.md)
 
-This reference covers the complete public surface of `@hzaeonai/kestrel-vue3` v2.0.0:
+This reference covers the complete public surface of `@hzaeonai/kestrel-vue3` v2.0.1:
 the component, props, events, exposed methods, state, protocol types, pure
 helpers and accessibility behaviour. Wire-level details (HTTP endpoints, JSON
 shapes and error statuses) are in [PROTOCOL.md](PROTOCOL.md). Integration
@@ -25,7 +25,7 @@ import KestrelCaptcha, {
 import '@hzaeonai/kestrel-vue3/style.css';
 ```
 
-Package metadata: `name: "@hzaeonai/kestrel-vue3"`, `version: "2.0.0"`, license
+Package metadata: `name: "@hzaeonai/kestrel-vue3"`, `version: "2.0.1"`, license
 `Apache-2.0`, `"type": "module"`. The `exports` map contains `.`, `./style.css`
 and `./package.json`. `peerDependencies` contains only `vue: "^3.2.0"`; there
 are no runtime dependencies. The package also publishes `main`
@@ -36,7 +36,7 @@ are no runtime dependencies. The package also publishes `main`
 
 | Constant | Value / contents |
 |---|---|
-| `SDK_VERSION` | `"2.0.0"` |
+| `SDK_VERSION` | `"2.0.1"` |
 | `API_VERSION` | `"1.0"` |
 | `DEFAULT_LOCALE` | `"zh-CN"` |
 | `REQUEST_TIMEOUT_MS` | `15000` |
@@ -541,7 +541,7 @@ so the component and direct helpers each keep their own fallback.
 `buildChallengeRequest` normalizes the locale and uses the resulting value for
 both `request.locale` and `request.client.language`. It collects signals with
 `collectSignals(options.telemetryLevel ?? 'full')`, always adds
-`sdkVersion: "2.0.0"`, and includes optional fields only when the supplied value
+`sdkVersion: "2.0.1"`, and includes optional fields only when the supplied value
 is truthy. With `telemetryLevel: 'off'`, `client.signals` is `{}`, no
 environment API is touched, `client.timezone` is the fixed placeholder `"UTC"`,
 and there is no `automationHints` or `privacyMode` property. For example:
@@ -554,7 +554,7 @@ const body = buildChallengeRequest({ scene: 'login', locale: 'en-GB', siteKey: '
 //   locale: 'en-US',
 //   siteKey: 'portal',
 //   client: {
-//     sdkVersion: '2.0.0',
+//     sdkVersion: '2.0.1',
 //     timezone: 'Asia/Shanghai',
 //     language: 'en-US',
 //     signals: { /* full signal set, plus the normalized request language */ }

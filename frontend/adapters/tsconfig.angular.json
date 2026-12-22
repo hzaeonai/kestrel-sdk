@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "emitDeclarationOnly": false,
+    "experimentalDecorators": true,
+    "rootDir": "./src/angular",
+    "outDir": "./dist/angular"
+  },
+  "angularCompilerOptions": {
+    "compilationMode": "partial",
+    "strictTemplates": true
+  },
+  "include": ["src/angular/**/*.ts"]
+}

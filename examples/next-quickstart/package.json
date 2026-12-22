@@ -1,0 +1,15 @@
+{
+  "name": "kestrel-next-quickstart",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1"
+  },
+  "dependencies": {
+    "@hzaeonai/kestrel-web": "file:../../frontend/adapters",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

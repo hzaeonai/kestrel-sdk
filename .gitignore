@@ -1,5 +1,7 @@
 node_modules/
 dist/
+.svelte-kit/
+.next/
 coverage/
 examples/*/package-lock.json
 *.tgz

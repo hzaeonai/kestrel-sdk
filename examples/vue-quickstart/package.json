@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@kestrel/vue3": "file:../..",
+    "@hzaeonai/kestrel-vue3": "file:../../frontend/sdk",
     "vue": "3.5.48"
   },
   "devDependencies": {

@@ -209,14 +209,6 @@ input {
   opacity: 0.55;
 }
 
-.note {
-  margin: 2px 0 0;
-  color: #667085;
-  font-size: 12px;
-  line-height: 1.55;
-  text-align: center;
-}
-
 @media (max-width: 420px) {
   .page {
     align-items: start;

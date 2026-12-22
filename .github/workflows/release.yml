@@ -1,0 +1,115 @@
+name: Release SDKs
+
+on:
+  push:
+    tags: ['sdk-v*']
+
+concurrency: sdk-release-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/sdk/package-lock.json
+            frontend/adapters/package-lock.json
+      - name: Verify the release tag
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            for (const directory of ["frontend/sdk", "frontend/adapters"]) {
+              const pkg = JSON.parse(readFileSync(directory + "/package.json", "utf8"));
+              if (!/^\d+\.\d+\.\d+$/.test(pkg.version) || process.env.GITHUB_REF_NAME !== `sdk-v${pkg.version}`) {
+                throw new Error("Tag must match both SDK package versions");
+              }
+            }
+          '
+      - run: npm ci --prefix frontend/sdk
+      - run: npm ci --prefix frontend/adapters
+      - run: npm --prefix frontend/sdk run lint
+      - run: npm --prefix frontend/sdk run format:check
+      - run: npm --prefix frontend/sdk test
+      - run: npm --prefix frontend/sdk run test:browser -- --require-chrome
+      - run: |
+          mkdir -p /tmp/kestrel-release
+          (cd frontend/sdk && npm pack --pack-destination /tmp/kestrel-release)
+          (cd frontend/adapters && npm pack --pack-destination /tmp/kestrel-release)
+      - name: Record the release source and tarball checksum
+        working-directory: /tmp/kestrel-release
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT.txt
+          sha256sum *.tgz SOURCE_COMMIT.txt > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-release
+          path: /tmp/kestrel-release/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-release
+      - name: Publish both verified tarballs and attach them to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          test "$(cat SOURCE_COMMIT.txt)" = "$GITHUB_SHA"
+          version="${GITHUB_REF_NAME#sdk-v}"
+          pending=()
+          for sdk in vue3 web; do
+            package="@hzaeonai/kestrel-$sdk"
+            tarball="hzaeonai-kestrel-$sdk-$version.tgz"
+            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+            published="$(node --input-type=module -e '
+              const [name, version] = process.argv.slice(1);
+              const url = "https://registry.npmjs.org/" + encodeURIComponent(name);
+              const response = await fetch(url + "/" + version);
+              if (response.status === 404) {
+                const pkg = await fetch(url);
+                if (!pkg.ok) throw new Error(name + " requires registry setup before this release: " + pkg.status);
+                process.exit(0);
+              }
+              if (!response.ok) throw new Error("Registry request failed: " + response.status);
+              const dist = (await response.json()).dist;
+              if (!dist?.integrity) throw new Error("Registry returned no package integrity");
+              console.log(dist.integrity);
+            ' "$package" "$version")"
+            if [ -z "$published" ]; then
+              pending+=("$tarball")
+            else
+              test "$published" = "$integrity"
+            fi
+          done
+          for tarball in "${pending[@]}"; do
+            npm publish "./$tarball" --access public --registry https://registry.npmjs.org
+          done
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            existing="$(mktemp -d)"
+            gh release download "$GITHUB_REF_NAME" --pattern "*.tgz" --pattern SHA256SUMS.txt --pattern SOURCE_COMMIT.txt --dir "$existing" --repo "$GITHUB_REPOSITORY"
+            for tarball in *.tgz; do cmp "$tarball" "$existing/$tarball"; done
+            cmp SHA256SUMS.txt "$existing/SHA256SUMS.txt"
+            cmp SOURCE_COMMIT.txt "$existing/SOURCE_COMMIT.txt"
+          else
+            gh release create "$GITHUB_REF_NAME" *.tgz SHA256SUMS.txt SOURCE_COMMIT.txt --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi

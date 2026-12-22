@@ -121,13 +121,14 @@ users get the same interactions with animations collapsed. See
 
 ## Install
 
-In a Vue 3.2+ application, install the SDK from [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3).
+Check the npm registry for the exact version before installing. The Vue package is for Vue 3.2+; the Web package serves HTML, React, Next.js, Angular, and Svelte.
 
 ```bash
-npm install @hzaeonai/kestrel-vue3@2.0.0
+npm view @hzaeonai/kestrel-vue3@2.0.1 version --registry=https://registry.npmjs.org
+npm view @hzaeonai/kestrel-web@2.0.1 version --registry=https://registry.npmjs.org
 ```
 
-These examples target the npm release above. If your environment cannot reach the public registry, use the matching delivery tarball. To build from a checkout with Node.js 20+, run `npm ci` and `npm pack` in the repository root. Use the package name and version in that checkout’s `package.json` and the filename printed by `npm pack`.
+When the registry returns the version, install your package with `npm install @hzaeonai/kestrel-vue3@2.0.1` or `npm install @hzaeonai/kestrel-web@2.0.1`. For offline use or prerelease testing, install the matching `hzaeonai-kestrel-{vue3,web}-2.0.1.tgz` from the delivery bundle. See the [Web SDK guide](frontend/adapters/README.md) for framework imports.
 
 For ESM, import the component from `@hzaeonai/kestrel-vue3` and the stylesheet from `@hzaeonai/kestrel-vue3/style.css`. For script tags, load Vue 3.2+ first, then `dist/kestrel-vue3.umd.cjs` and `dist/style.css`. The UMD component is available at `KestrelVue3.KestrelCaptcha`.
 
@@ -249,7 +250,7 @@ Kestrel adds a server-enforced human verification step before an application pro
 - **Limited data collection.** Browser signals and interaction samples go to the configured verification origin. The SDK supports reduced or disabled telemetry and does not read credentials, form fields or stored user data.
 - **Deployment responsibilities.** Serve the frontend and protected routes over HTTPS. Apply the same authorization, rate limiting, CSRF protection and session policy you use for other business routes. If you allow cross-origin verification, restrict allowed origins and align your CSP `connect-src` and `img-src` with the integration.
 
-Evidence in this repository includes [protocol tests](tests/protocol-client.test.ts), [component security and privacy tests](tests/components/security-telemetry.test.ts) and the [Chrome browser suite](scripts/browser-smoke.mjs). They cover response validation, image allowlisting and disabled telemetry. Backend policy, ticket storage and production deployment are evaluated separately. See [Security reporting](SECURITY.md) and [CSP and cross-origin setup](docs/INTEGRATION.md#content-security-policy-and-cross-origin-notes).
+Evidence in this repository includes [protocol tests](frontend/sdk/tests/protocol-client.test.ts), [component security and privacy tests](frontend/sdk/tests/components/security-telemetry.test.ts) and the [Chrome browser suite](frontend/sdk/scripts/browser-smoke.mjs). They cover response validation, image allowlisting and disabled telemetry. Backend policy, ticket storage and production deployment are evaluated separately. See [Security reporting](SECURITY.md) and [CSP and cross-origin setup](docs/INTEGRATION.md#content-security-policy-and-cross-origin-notes).
 
 ## Telemetry and privacy
 
@@ -501,7 +502,7 @@ The full dictionaries and helpers (`normalizeLocale`, `getCopy`,
 
 ## Runtime cost
 
-The 2.0.0 production build emits about **21.85 kB of gzip-compressed ESM** plus **4.74 kB of CSS** (Vite build output). The figures exclude Vue, your app and the challenge images returned by the server.
+The 2.0.1 production build emits about **21.85 kB of gzip-compressed ESM** plus **4.74 kB of CSS** (Vite build output). The figures exclude Vue, your app and the challenge images returned by the server.
 
 The direct `ALLOW` path completes with one verification request. The challenge path adds one verify request after the user responds. Both paths then use the same business request, with in-process ticket validation in the Spring Boot setup shown above.
 
@@ -530,54 +531,33 @@ bundler.
 
 ## Development and testing
 
-Run the SDK checks from the repository root.
+Use Node.js 24 for building both SDK packages. Run the Vue commands in `frontend/sdk`, then run `npm ci` and `npm pack` in `frontend/adapters`.
 
 ```bash
+cd frontend/sdk
 npm ci
 npm run lint
 npm run format:check
 npm run test:coverage
-npm run build
 npm run test:browser -- --require-chrome
+npm pack
+cd ../adapters
+npm ci
 npm pack
 ```
 
-The unit and component suite has **175 tests across 15 files**. Browser checks cover **11 Chrome scenarios with 375 assertions**, including keyboard operation, modal focus, responsive layout, privacy settings and response validation. Three light-theme states are checked with axe-core WCAG 2 A/AA rules. These checks are Chrome-specific. For the exact CI matrix, coverage gates and contribution workflow, see [CI](.github/workflows/ci.yml) and [Contributing](CONTRIBUTING.md).
+`npm pack` typechecks and builds the corresponding package. The [quickstarts](examples/README.md) cover Vue 3, HTML, React, Next.js, Angular and Svelte. Both packages use the same verification protocol and component.
 
 ## Repository layout
 
 ```text
-kestrel-sdk/                public SDK repository · Apache-2.0
-├─ .github/                 CI, issue forms and pull-request template
-├─ docs/                    English developer guides
-│  ├─ zh-CN/                Chinese mirrors of the guides
-│  ├─ screenshots/          widget screenshots (en, zh-CN)
-│  └─ diagrams/             generated backend-contract diagrams (en, zh-CN)
-├─ examples/                Vue quickstart and bilingual guides
-│  ├─ vue-quickstart/       Vite + Vue 3 login example
-│  ├─ README.md             how to run the example
-│  └─ README.zh-CN.md       Chinese example guide
-├─ scripts/                 built-output checks
-├─ src/                     Vue components, protocol client, i18n, telemetry, styles
-├─ tests/                   Vitest unit tests
-├─ package.json             package metadata, scripts and exports
-├─ package-lock.json        locked development dependencies
-├─ vite.config.ts           ESM + UMD library build and Vitest configuration
-├─ tsconfig.json            strict TypeScript configuration
-├─ tsconfig.build.json      build-only TypeScript configuration
-├─ CHANGELOG.md             release history
-├─ CODE_OF_CONDUCT.md       community expectations
-├─ CONTRIBUTING.md          contribution workflow
-├─ LICENSE                  Apache License 2.0
-├─ NOTICE                   trademark and bundled-asset notes
-├─ README.md                this file
-├─ README.zh-CN.md          Chinese README
-├─ SECURITY.md              private vulnerability reporting
-└─ SUPPORT.md               support routes
+kestrel-sdk/
+├─ frontend/sdk/           Vue 3 SDK
+├─ frontend/adapters/      Web Component, React, Angular, Svelte
+├─ examples/               Vue, Web and Next.js quickstarts
+├─ docs/                   Protocol and integration guides
+└─ .github/workflows/      Checks and release
 ```
-
-The SDK is Apache-2.0 and client-only. The Kestrel server, admin console, risk
-engine and commercial docs are separate and are not part of this repository.
 
 ## Documentation
 

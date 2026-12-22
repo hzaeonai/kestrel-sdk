@@ -2,6 +2,18 @@
 
 [English](README.md) | **简体中文**
 
+## Web 与 Next.js
+
+HTML、React、Angular、Svelte 使用 `web-quickstart`，在页面切换框架。Next.js 使用 `next-quickstart`，由客户端 React 适配器挂载组件。两个示例均使用 Node.js 24。
+
+- **公开 SDK 源码仓库。** 在仓库根目录先安装并构建 `frontend/sdk` 和 `frontend/adapters`，再在示例目录运行 `npm install`。见[构建命令](README.md)。
+- **npm 发布版。** 将示例复制到集成项目后，运行 `npm install @hzaeonai/kestrel-web`，把源码依赖改为 npm 发布包。Vue 示例对应 `@hzaeonai/kestrel-vue3`。请选用与服务端兼容的已发布版本。
+- **交付包。** 在示例目录运行 `npm install`，使用交付包中 `sdk/` 内置的 TGZ。
+
+按交付指南启动独立 Spring 消费者，再在示例目录执行 `npm run dev`。代理默认指向 `http://127.0.0.1:8080`，可在启动开发服务器前设置 `KESTREL_EXAMPLE_ORIGIN`。构建生产版 Next.js 时，在 `npm run build` 前设置该变量。消费者同时提供 Kestrel 接口和受保护的 `POST /api/confirmation`。
+
+页面以 `confirmation` 场景请求验证。完成人工验证后，示例读取 SDK 的 `verified` 事件，将票据通过 `X-Kestrel-Ticket` 请求头发给同源接口。收到 `confirmed` 后才显示 **Action confirmed**。提交失败后可重新验证。切换验证语言会加载新题目，切换 Web 框架会卸载上一个适配器。
+
 ## vue-quickstart
 
 一个最小的 Vite + Vue 3 单页应用，展示完整的客户端流程：渲染 `KestrelCaptcha`，等待 `verified`，把票据放进 `X-Kestrel-Ticket` 请求头发给你的登录接口，并在票据失效时重置组件。
@@ -16,13 +28,13 @@
 - `zh-CN` / `en-US` 语言切换：同时更新组件的 `locale` 属性与 `document.documentElement.lang`。语言变化时 SDK 会重新加载题目，因此应用也会清空自己保存的票据；
 - 示例页面自身的响应式样式与 `prefers-reduced-motion` 处理。
 
-这是一个参考应用。仓库的 SDK 单元测试不会构建或运行它，也不包含服务端或任何账号。示例中的 `/api/login` 请求需要与你自己的后端配合。
+这是一个参考应用。仓库的 SDK 单元测试不会构建或运行它，也不包含服务端或任何账号。示例中的 `/api/auth/login` 请求需要与你自己的后端配合。
 
 ### 你需要什么
 
-- Node 20 或更高版本。
-- 仓库根目录中已构建好的 SDK（示例通过 `"file:../.."` 依赖根包）。
-- 可在 `/kestrel` 下访问的 Kestrel 服务端，以及你自己的 `/api/login` 后端接口，它负责消费票据。开发期间，`vite.config.ts` 会把 `/kestrel` 与 `/api` 都代理到 `http://localhost:8080`。请把 [vite.config.ts](vue-quickstart/vite.config.ts) 中的目标改成你的部署地址；如果浏览器应访问其他来源，也可以移除代理并调整 `api-base`。
+- Node.js 24。
+- 已构建的 `frontend/sdk`。
+- 可在 `/kestrel` 下访问的 Kestrel 服务端，以及你自己的 `/api/auth/login` 后端接口，它负责消费票据。开发期间，`vite.config.ts` 会把 `/kestrel` 与 `/api` 都代理到 `http://127.0.0.1:8080`。可以用 `KESTREL_EXAMPLE_ORIGIN` 指定部署地址；如果浏览器应访问其他来源，也可以移除代理并调整 `api-base`。
 
 登录接口是你自己的应用代码，不属于 SDK。它必须先通过 Kestrel 服务端的票据校验集成消费票据，**再**校验凭据，并在登录失败时返回非 2xx 状态。流程与伪代码见 [docs/zh-CN/INTEGRATION.md](../docs/zh-CN/INTEGRATION.md)。
 如果它使用 Spring Boot starter 的有限票据重试，跨源浏览器需要通过 `Access-Control-Expose-Headers` 暴露 `X-Kestrel-Ticket-Retry-Remaining`。另见 [docs/zh-CN/LOGIN_PATTERNS.md](../docs/zh-CN/LOGIN_PATTERNS.md)。
@@ -32,8 +44,8 @@
 在仓库根目录执行：
 
 ```bash
-npm ci
-npm run build
+npm ci --prefix frontend/sdk
+npm run build --prefix frontend/sdk
 ```
 
 然后：
@@ -44,7 +56,7 @@ npm install
 npm run dev
 ```
 
-打开 Vite 输出的地址（默认是 `http://localhost:5173`）。根目录的构建步骤是必需的，因为示例通过 `file:../..` 安装根包，而包的运行时文件位于生成的 `dist/` 目录中。
+打开 Vite 输出的地址（默认是 `http://localhost:5173`）。示例从 `frontend/sdk` 加载构建后的运行时文件。
 
 其他脚本：
 

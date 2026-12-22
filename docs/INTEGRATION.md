@@ -25,16 +25,13 @@ see [LOGIN_PATTERNS.md](LOGIN_PATTERNS.md).
   integration before it checks credentials.
 - Node 20 or newer for building the SDK from source.
 
-From your application directory, install the SDK from [npm](https://www.npmjs.com/package/@hzaeonai/kestrel-vue3).
+From your application directory, install the Vue SDK tarball.
 
 ```bash
-npm install @hzaeonai/kestrel-vue3@2.0.0
+npm install ./hzaeonai-kestrel-vue3-2.0.1.tgz
 ```
 
-If your environment cannot reach the public registry, use the matching tarball
-from your delivery. You can also run `npm ci` and `npm pack` in the SDK source
-checkout, then install the tarball reported by `npm pack` in your application.
-Use the checkout’s `package.json` for its name and version. The examples below target the npm release above.
+Use the TGZ supplied with your delivery or run `npm ci` and `npm pack` in `frontend/sdk` to build it from source. The version comes from that package manifest.
 
 ## Register the component (vanilla Vue 3)
 
