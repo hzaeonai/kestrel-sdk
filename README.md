@@ -1,9 +1,27 @@
 <div align="center">
   <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
-  <h1>Kestrel Vue 3 SDK</h1>
-  <p><strong>Add risk-adaptive human verification to a Vue 3 sign-in.</strong> When Kestrel clears an attempt, the user can continue without a puzzle. When a check is required, one component renders the server-selected challenge and returns the same short-lived ticket to your application.</p>
-  <p><a href="#install">Install the SDK</a> · <a href="#protect-a-sign-in">Protect a sign-in</a> · <a href="#screenshots">Screenshots</a> · <a href="#security-model">Security</a></p>
+  <h1>Kestrel Frontend SDKs</h1>
+  <p><strong>Add risk-adaptive human verification to your sign-in.</strong> When Kestrel clears an attempt, the user can continue without a puzzle. When a check is required, one component renders the server-selected challenge and returns the same short-lived ticket to your application.</p>
+  <p><a href="#choose-an-sdk">Choose an SDK</a> · <a href="#install">Install</a> · <a href="#protect-a-sign-in">Protect a sign-in</a> · <a href="#screenshots">Screenshots</a> · <a href="#security-model">Security</a></p>
   <p><a href="#how-the-integration-works">Integration flow</a> · <a href="#component-api">Component API</a> · <a href="#theming-and-language">Theming and language</a> · <a href="#repository-layout">Repository layout</a></p>
+</div>
+
+## Choose an SDK
+
+| Frontend | npm package | Example |
+| --- | --- | --- |
+| **Vue 3.2+** | `@hzaeonai/kestrel-vue3@2.0.1` | [Vue quickstart](examples/vue-quickstart/) |
+| **HTML / JavaScript** | `@hzaeonai/kestrel-web@2.0.1` | [Web Component](examples/web-quickstart/) |
+| **React 19** | `@hzaeonai/kestrel-web@2.0.1` | [React adapter](frontend/adapters/README.md#react-19-and-nextjs) |
+| **Next.js** | `@hzaeonai/kestrel-web@2.0.1` | [Next.js client quickstart](examples/next-quickstart/) |
+| **Angular 21** | `@hzaeonai/kestrel-web@2.0.1` | [Angular adapter](frontend/adapters/README.md#angular-21) |
+| **Svelte 5** | `@hzaeonai/kestrel-web@2.0.1` | [Svelte adapter](frontend/adapters/README.md#svelte-5) |
+
+Both npm packages are published under Apache-2.0. They use the same verification component and server protocol. The sign-in walkthrough below uses Vue 3. See the [framework quickstarts](examples/) for Web SDK integration.
+
+The separately licensed Kestrel 2.0.1 backend has a **Spring Boot 4.2 / JDK 21 or 25** pilot candidate and a **Spring Boot 2.7 / JDK 8** line for isolated compatibility testing.
+
+<div align="center">
   <p><a href="docs/screenshots/en/sdk-banner.png"><img src="docs/screenshots/en/sdk-banner.png" alt="Official Kestrel Vue 3 SDK artwork with the Aperture K mark and the human verification widget" /></a></p>
 </div>
 
@@ -15,9 +33,9 @@
 
 Kestrel’s Aperture K mark appears in the widget beside the localized “Security check” title. Theme the surrounding surface and customize the title to fit your application. See [theming](docs/THEMING.md).
 
-**What ships here**
+**Backend required**
 
-`@hzaeonai/kestrel-vue3` is the Apache-2.0 browser SDK for Vue 3.2+, with TypeScript declarations, ESM and UMD bundles, one stylesheet and Vue as its only runtime peer. To run a protected flow, obtain and configure the separately licensed, self-hosted Kestrel backend. The integration below embeds its Spring Boot Starter in the business application.
+To run a protected flow, obtain and configure the separately licensed, self-hosted Kestrel backend. The Spring Boot integration below embeds a Starter in the business application.
 
 ## Screenshots
 

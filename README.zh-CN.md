@@ -1,9 +1,27 @@
 <div align="center">
   <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
-  <h1>Kestrel 锐识 Vue 3 SDK</h1>
-  <p><strong>给 Vue 3 登录接入按风险触发的人机验证。</strong> 服务端判定可放行时，用户可以直接登录。需要验证时，一个组件就能呈现服务端选定的题型，并以同一种方式把短时票据交给你的应用。</p>
-  <p><a href="#安装">安装 SDK</a> · <a href="#保护一次登录">登录示例</a> · <a href="#界面截图">截图</a> · <a href="#安全性">安全性</a></p>
+  <h1>Kestrel 锐识前端 SDK</h1>
+  <p><strong>给现有登录接入按风险触发的人机验证。</strong> 服务端判定可放行时，用户可以直接登录。需要验证时，一个组件就能呈现服务端选定的题型，并以同一种方式把短时票据交给你的应用。</p>
+  <p><a href="#选择前端-sdk">选择 SDK</a> · <a href="#安装">安装</a> · <a href="#保护一次登录">登录示例</a> · <a href="#界面截图">截图</a> · <a href="#安全性">安全性</a></p>
   <p><a href="#接入流程">接入流程</a> · <a href="#组件-api">组件 API</a> · <a href="#主题与语言">主题与语言</a> · <a href="#仓库结构">源码结构</a></p>
+</div>
+
+## 选择前端 SDK
+
+| 前端框架 | npm 包 | 示例 |
+| --- | --- | --- |
+| **Vue 3.2+** | `@hzaeonai/kestrel-vue3@2.0.1` | [Vue 示例](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/vue-quickstart) |
+| **HTML / JavaScript** | `@hzaeonai/kestrel-web@2.0.1` | [Web Component](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/web-quickstart) |
+| **React 19** | `@hzaeonai/kestrel-web@2.0.1` | [React 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#react-19-and-nextjs) |
+| **Next.js** | `@hzaeonai/kestrel-web@2.0.1` | [Next.js 客户端示例](https://github.com/hzaeonai/kestrel-sdk/tree/main/examples/next-quickstart) |
+| **Angular 21** | `@hzaeonai/kestrel-web@2.0.1` | [Angular 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#angular-21) |
+| **Svelte 5** | `@hzaeonai/kestrel-web@2.0.1` | [Svelte 适配器](https://github.com/hzaeonai/kestrel-sdk/blob/main/frontend/adapters/README.md#svelte-5) |
+
+两份 npm 包均以 Apache-2.0 发布，复用验证组件和服务端协议。下文登录示例使用 Vue 3，其他框架见[示例指南](https://github.com/hzaeonai/kestrel-sdk/blob/main/examples/README.zh-CN.md)。
+
+独立授权的 Kestrel 2.0.1 后端包含 **Spring Boot 4.2 / JDK 21 或 25** 试点候选，以及用于隔离兼容验证的 **Spring Boot 2.7 / JDK 8** 运行线。
+
+<div align="center">
   <p><a href="docs/screenshots/zh-CN/sdk-banner.png"><img src="docs/screenshots/zh-CN/sdk-banner.png" alt="Kestrel 锐识 Vue 3 SDK 官方宣传图，展示 Aperture K 标志与人机验证组件" /></a></p>
 </div>
 
@@ -15,9 +33,9 @@
 
 验证卡片用 Aperture K 标志和小写字标呈现 Kestrel 锐识品牌，并在旁边显示「安全验证」标题。可按宿主应用的风格定制卡片样式与标题，见[主题指南](docs/zh-CN/THEMING.md)。
 
-**本仓库提供什么**
+**服务端要求**
 
-`@hzaeonai/kestrel-vue3` 是采用 Apache-2.0 的 Vue 3.2+ 浏览器 SDK，提供类型声明、ESM 和 UMD 构建与一份样式表，运行时只依赖宿主的 Vue。要跑通受保护的请求，需要获取并配置独立授权的 Kestrel 自托管后端。下面的接入方式把 Spring Boot Starter 嵌入业务应用。
+要跑通受保护的请求，需要获取并配置独立授权的 Kestrel 自托管后端。下文的 Spring Boot 示例将 Starter 嵌入业务应用。
 
 ## 界面截图
 
